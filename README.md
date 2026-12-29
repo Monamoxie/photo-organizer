@@ -1,0 +1,122 @@
+# Photo organiser
+
+Sorts an Apple Photos library on a Mac into folders and albums by country, city
+and year, to make it easier to review a large collection.
+
+It runs on your Mac. It creates folders and albums and adds photos to them. It
+never deletes or edits photos, and leaves your own albums as they are.
+
+## What you get
+
+```
+Places/
+  <Country>/
+    <City>/
+      2025 <City>
+      2025 Probably <City>
+    2025 Other <Country>
+  Unknown place/
+    2025 Unknown place
+No location/
+  2025 No location
+Screenshots/
+  2025 Screenshots
+```
+
+(`2025` stands for whichever year the photos were taken.)
+
+| Album | What goes in it |
+|---|---|
+| `2025 <City>` | Photos and videos with a location in that city that year |
+| `2025 Probably <City>` | No location, but taken within 3 hours of a photo from that city. It is a guess |
+| `2025 Other <Country>` | Places with fewer than 5 items that year |
+| `2025 Unknown place` | Has a location, but Photos has no country name for it |
+| `2025 No location` | No location and nothing nearby in time to guess from |
+| `2025 Screenshots` | Screenshots |
+
+Hidden items, items in Recently Deleted and shared albums are left out.
+
+## Set up on a new Mac
+
+1. Open **Photos**. In **Settings → iCloud**, turn on **iCloud Photos** and wait
+   for syncing to finish. "Optimise Mac Storage" is fine.
+2. Open the **Terminal** app and install [uv](https://docs.astral.sh/uv/):
+
+   ```sh
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   ```
+
+3. Close Terminal, open it again, and install
+   [osxphotos](https://github.com/RhetTbull/osxphotos):
+
+   ```sh
+   uv tool install --python 3.13 osxphotos
+   ```
+
+4. In **System Settings → Privacy & Security → Full Disk Access**, turn on
+   **Terminal**, then quit and reopen it.
+5. Download this project with `git clone`.
+
+## Run it
+
+1. In Finder, double-click **`Organise Photos.command`**.
+2. Wait while it reads the library. The list of proposed albums opens in
+   TextEdit. Nothing has changed yet.
+3. In the Terminal window, choose:
+   - type one album name, such as `2025 Screenshots`, to create only that one
+   - type `all` to create everything
+   - press Return to quit
+4. Photos asks you to confirm the changes, about once per album. If macOS asks
+   to let Terminal control Photos, allow it.
+
+The list is saved as `photo-preview.txt` in this project folder. It shows where you have
+been. Git is set to ignore it, so it is not committed.
+
+## Run it again later
+
+Just double-click the same file. Anything already in `Places`, `No location` or
+`Screenshots` is skipped, so only new items are sorted. They are added to the
+existing albums, or to a new album if there isn't one yet.
+
+Things to know:
+
+- **Wait for new photos to reach your Mac** before running, and give Photos time
+  to work out their place names.
+- **Items are not moved once sorted.** If a city had fewer than 5 items, they stay
+  in `Other` even if later photos give that city its own album.
+- **Moving something yourself:** add it to the right album, then remove it from
+  the old one. Later runs leave it alone.
+- **Deleting an album** (not the photos) means the next run sorts them again.
+
+## Options
+
+To change the rules, run it from Terminal in this folder:
+
+```sh
+~/.local/share/uv/tools/osxphotos/bin/python organize.py --min 10 --hours 1
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--min` | 5 | Items a city needs in a year to get its own album |
+| `--hours` | 3 | How close in time a photo must be to guess a location |
+
+## Undo
+
+Delete the `Places`, `No location` and `Screenshots` folders in Photos. The
+photos stay in your library.
+
+## Problems
+
+| What you see | What to try |
+|---|---|
+| `Operation not permitted`, or it can't read the library | Check Full Disk Access for Terminal, then reopen Terminal |
+| `No such file or directory` mentioning `osxphotos` | Do setup steps 2 and 3 |
+| An error after a macOS update | Run `uv tool upgrade osxphotos` |
+| "Apple could not verify" when double-clicking | This happens with downloaded ZIPs. Use `git clone` instead |
+
+## For developers
+
+- `organize.py` holds the sorting rules and the Photos steps.
+- `test_organize.py` tests the rules on made-up data: `python3 -m unittest`.
+- Last used with macOS 27.0.1 and osxphotos 0.78.3.
