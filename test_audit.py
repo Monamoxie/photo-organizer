@@ -2,7 +2,7 @@
 
 import unittest
 
-from audit_album import audit, normal
+from audit_album import audit, from_report, normal
 
 
 class NormalTests(unittest.TestCase):
@@ -37,6 +37,17 @@ class AuditTests(unittest.TestCase):
     def test_a_photo_with_no_known_name_is_never_called_gone(self):
         kept, gone, unsure = audit({"a": None}, [])
         self.assertEqual((kept, gone, unsure), ([], [], ["a"]))
+
+
+class ReportTests(unittest.TestCase):
+    def test_reads_the_exported_names_from_the_report(self):
+        report = [
+            {"uuid": "a", "filename": "/Users/x/To upload/Album/IMG_1.HEIC", "exported": True, "error": None},
+            {"uuid": "b", "filename": "/Users/x/To upload/Album/IMG_2.MOV", "exported": False, "skipped": True, "error": None},
+            {"uuid": "c", "filename": "/Users/x/To upload/Album/IMG_3.JPG", "exported": False, "skipped": False, "error": "failed"},
+            {"uuid": "d", "filename": None, "exported": True},
+        ]
+        self.assertEqual(from_report(report), {"a": "IMG_1.HEIC", "b": "IMG_2.MOV"})
 
 
 if __name__ == "__main__":

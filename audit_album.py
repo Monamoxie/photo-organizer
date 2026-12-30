@@ -17,7 +17,7 @@ import re
 import sys
 from collections import defaultdict
 
-from export_album import DEFAULT_ROOT, FILES_FILE, UPLOADED_ALBUM
+from export_album import DEFAULT_ROOT, FILES_FILE, REPORT_FILE, UPLOADED_ALBUM
 
 DELETE_ALBUM = "To delete"
 COPY_SUFFIX = re.compile(r" \(\d+\)(?=\.[^.]*$|$)")
@@ -53,8 +53,30 @@ def audit(expected, files):
     return kept, gone, unsure
 
 
+def from_report(report):
+    """{uuid: exported file name} from the export report, for what actually exported."""
+    out = {}
+    for row in report:
+        if row.get("uuid") and row.get("filename") and not row.get("error") and (row.get("exported") or row.get("skipped")):
+            out[row["uuid"]] = pathlib.Path(row["filename"]).name
+    return out
+
+
+def read_expected(folder):
+    """What was exported into a folder: from the export report, else the saved file list."""
+    report = folder / REPORT_FILE
+    if report.is_file():
+        found = from_report(json.loads(report.read_text(encoding="utf-8")))
+        if found:
+            return found
+    saved = folder / FILES_FILE
+    return json.loads(saved.read_text(encoding="utf-8")) if saved.is_file() else {}
+
+
 def exported_folders(root):
-    return sorted(p for p in root.iterdir() if (p / FILES_FILE).is_file()) if root.is_dir() else []
+    if not root.is_dir():
+        return []
+    return sorted(p for p in root.iterdir() if p.is_dir() and read_expected(p))
 
 
 def ask(question):
@@ -69,6 +91,41 @@ def add_to(album_name, uuids):
     library = photoscript.PhotosLibrary()
     album = library.make_album_folders(album_name, [])
     return add_to_album(album, uuids)
+
+
+def delete_from_photos(uuids):
+    """Delete photos from the Photos library. Photos shows its own confirmation first, and the
+    photos stay in Recently Deleted for 30 days. Returns an error message, or None on success."""
+    import threading
+
+    import Photos
+
+    try:
+        done = threading.Event()
+        result = {}
+
+        def answered(status):
+            result["status"] = status
+            done.set()
+
+        Photos.PHPhotoLibrary.requestAuthorizationForAccessLevel_handler_(Photos.PHAccessLevelReadWrite, answered)
+        done.wait(120)
+        if result.get("status") != Photos.PHAuthorizationStatusAuthorized:
+            return "Photos did not give permission. In System Settings > Privacy & Security > Photos, allow Terminal."
+        ids = [uuid + "/L0/001" for uuid in uuids]
+        found = Photos.PHAsset.fetchAssetsWithLocalIdentifiers_options_(ids, None)
+        assets = [found.objectAtIndex_(i) for i in range(found.count())]
+        if not assets:
+            return "Photos could not find those photos."
+        ok, error = Photos.PHPhotoLibrary.sharedPhotoLibrary().performChangesAndWait_error_(
+            lambda: Photos.PHAssetChangeRequest.deleteAssets_(assets), None
+        )
+        if not ok:
+            return f"Nothing was deleted ({error})."
+        print(f"Deleted {len(assets)} photos. They stay in Recently Deleted for 30 days.")
+        return None
+    except Exception as e:  # any failure falls back to the album
+        return f"Could not delete directly ({e})."
 
 
 def main():
@@ -103,7 +160,7 @@ def main():
         else:
             print("No match." if not found else "More than one matches. Type more of the name.")
 
-    expected = json.loads((chosen / FILES_FILE).read_text(encoding="utf-8"))
+    expected = read_expected(chosen)
     files = [p.name for p in chosen.iterdir() if p.is_file() and not p.name.startswith(".")]
     kept, gone, unsure = audit(expected, files)
     print()
@@ -126,7 +183,12 @@ def main():
     if ask(f'Did you upload the {len(kept)} files in the folder? Add them to "{UPLOADED_ALBUM}"?'):
         failed = add_to(UPLOADED_ALBUM, kept)
         print(f'Added to "{UPLOADED_ALBUM}". {failed} could not be found in Photos.')
-    if gone and ask(f'Put the {len(gone)} removed photos in an album called "{DELETE_ALBUM}"?'):
+    if gone and ask(f"Delete the {len(gone)} removed photos from Photos now? Photos will ask you to confirm"):
+        problem = delete_from_photos(gone)
+        if problem is None:
+            return 0
+        print(problem)
+    if gone and ask(f'Put the {len(gone)} removed photos in an album called "{DELETE_ALBUM}" instead?'):
         failed = add_to(DELETE_ALBUM, gone)
         print(f'Done. {failed} could not be found in Photos.')
         print(f'In Photos open "{DELETE_ALBUM}", press Cmd+A, then Cmd+Delete to delete them.')

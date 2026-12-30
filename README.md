@@ -98,11 +98,13 @@ from its folder the photos you decided not to keep.
 1. It compares the folder with the list saved at export time.
 2. Files still in the folder are what you kept. It asks whether you uploaded them, and if yes
    adds them to the album **In the app** (so the next export of that album skips them).
-3. Files missing from the folder are what you removed. It asks, and if yes puts them in an
-   album called **To delete**. In Photos open it, press Cmd+A, then Cmd+Delete.
-   (Plain Delete only removes them from the album.) They stay in Recently Deleted for 30 days.
+3. Files missing from the folder are what you removed. It lists them and asks whether to delete
+   them from Photos now. Photos shows its own confirmation, and they stay in Recently Deleted for
+   30 days. If direct deletion is not allowed, it offers to put them in an album called
+   **To delete** instead: open it in Photos, press Cmd+A, then Cmd+Delete.
+   (Plain Delete only removes them from the album.)
 
-Nothing is deleted from Photos by the script itself. If the folder is empty it does nothing,
+Nothing is deleted unless you answer yes and confirm in Photos. If the folder is empty it does nothing,
 because that looks the same as deleting every photo.
 
 ## Run it again later
