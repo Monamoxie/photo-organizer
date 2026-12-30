@@ -91,13 +91,14 @@ def add_to(album_name, uuids):
     from organize import add_to_album
 
     library = photoscript.PhotosLibrary()
-    album = library.make_album_folders(album_name, [])
+    album = library.album(album_name, top_level=True) or library.create_album(album_name)
     return add_to_album(album, uuids)
 
 
-def delete_from_photos(uuids):
-    """Delete photos from the Photos library. Photos shows its own confirmation first, and the
-    photos stay in Recently Deleted for 30 days. Returns an error message, or None on success."""
+def find_assets(uuids):
+    """The photos in `uuids` that still exist in Photos: ({uuid: asset}, problem). A photo already
+    deleted (including one sitting in Recently Deleted) is not found. `problem` is a message when
+    Photos would not let us look, and then nothing is known."""
     import threading
 
     import Photos
@@ -113,18 +114,36 @@ def delete_from_photos(uuids):
         Photos.PHPhotoLibrary.requestAuthorizationForAccessLevel_handler_(Photos.PHAccessLevelReadWrite, answered)
         done.wait(120)
         if result.get("status") != Photos.PHAuthorizationStatusAuthorized:
-            return "Photos did not give permission. In System Settings > Privacy & Security > Photos, allow Terminal."
-        ids = [uuid + "/L0/001" for uuid in uuids]
-        found = Photos.PHAsset.fetchAssetsWithLocalIdentifiers_options_(ids, None)
-        assets = [found.objectAtIndex_(i) for i in range(found.count())]
-        if not assets:
-            return "Photos could not find those photos."
+            return {}, "Photos did not give permission. In System Settings > Privacy & Security > Photos, allow Terminal."
+        suffix = "/L0/001"
+        found = Photos.PHAsset.fetchAssetsWithLocalIdentifiers_options_([u + suffix for u in uuids], None)
+        assets = {}
+        for i in range(found.count()):
+            asset = found.objectAtIndex_(i)
+            assets[str(asset.localIdentifier()).removesuffix(suffix)] = asset
+        return assets, None
+    except Exception as e:
+        return {}, f"Could not look in Photos ({e})."
+
+
+def delete_from_photos(uuids):
+    """Delete photos from the Photos library. Photos shows its own confirmation first, and the
+    photos stay in Recently Deleted for 30 days. Returns an error message, or None on success."""
+    import Photos
+
+    assets, problem = find_assets(uuids)
+    if problem:
+        return problem
+    if not assets:
+        return "Photos could not find those photos."
+    try:
+        chosen = list(assets.values())
         ok, error = Photos.PHPhotoLibrary.sharedPhotoLibrary().performChangesAndWait_error_(
-            lambda: Photos.PHAssetChangeRequest.deleteAssets_(assets), None
+            lambda: Photos.PHAssetChangeRequest.deleteAssets_(chosen), None
         )
         if not ok:
             return f"Nothing was deleted ({error})."
-        print(f"Deleted {len(assets)} photos. They stay in Recently Deleted for 30 days.")
+        print(f"Deleted {len(chosen)} photos. They stay in Recently Deleted for 30 days.")
         return None
     except Exception as e:  # any failure falls back to the album
         return f"Could not delete directly ({e})."
@@ -208,8 +227,17 @@ def main():
 
     print()
     print(f"The {len(kept)} files still in the folder are left alone in Photos.")
+    if gone:
+        present, problem = find_assets(gone)
+        if problem:
+            print(problem)  # cannot tell, so treat them all as still there
+        else:
+            already = [u for u in gone if u not in present]
+            if already:
+                print(f"{len(already)} of the {len(gone)} removed photos are already deleted from Photos (nothing to do for those).")
+            gone = [u for u in gone if u in present]
     if not gone:
-        print("Nothing was removed, so there is nothing to delete.")
+        print("Nothing is left to delete.")
     else:
         deleted = False
         if ask(f"Delete the {len(gone)} removed photos from Photos now? Photos will ask you to confirm"):

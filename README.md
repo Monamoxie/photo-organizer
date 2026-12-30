@@ -111,7 +111,7 @@ from its folder the photos you decided not to keep.
 
 1. It compares the folder with the list saved at export time.
 2. Files still in the folder are what you kept. They are left alone in Photos.
-3. Files missing from the folder are what you removed. It lists them and asks whether to delete
+3. Files missing from the folder are what you removed. It first checks which of them are still in Photos and skips any you already deleted there. It lists them and asks whether to delete
    them from Photos now. Photos shows its own confirmation, and they stay in Recently Deleted for
    30 days. If direct deletion is not allowed, it offers to put them in an album called
    **To delete** instead: open it in Photos, press Cmd+A, then Cmd+Delete.
