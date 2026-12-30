@@ -116,9 +116,8 @@ from its folder the photos you decided not to keep.
    30 days. If direct deletion is not allowed, it offers to put them in an album called
    **To delete** instead: open it in Photos, press Cmd+A, then Cmd+Delete.
    (Plain Delete only removes them from the album.)
-
 4. Last, it asks whether to mark the album as finished. If yes, it puts a green tick in front of the
-   album's name in Photos (`✅ 2025 Hamburg`), so you can see in the sidebar which albums are done.
+   album's name in Photos (`✅ 2025 Hamburg`), so you can see in the sidebar which albums are done. The tick goes in front, not at the end, because the sidebar cuts long names off and a tick at the end could be hidden.
    The tick is ignored everywhere else: Export Album still finds the album by its plain name, and the
    new-albums list does not treat it as a new album. To undo it, rename the album by hand. If new photos
    later land in the same place and year, the organiser makes a fresh `2025 Hamburg` album for them,
@@ -173,5 +172,11 @@ photos stay in your library.
 ## For developers
 
 - `organize.py` holds the sorting rules and the Photos steps.
-- `test_organize.py` tests the rules on made-up data: `python3 -m unittest`.
+- `export_album.py` exports an album's originals. `audit_album.py` compares the export folder with
+  what was exported and tidies Photos. `new_albums.py` works out the new-albums list. `marks.py` is
+  the finished-tick. Each export writes small hidden files into its folder (`.exported-files.json`,
+  `.exported-uuids.txt`, `.exported-album.json`, `.export-report.json`) that the audit reads.
+- The three `.command` files are the double-click entry points; each just starts the matching script.
+- `test_*.py` test the rules on made-up data: `python3 -m unittest`. The steps that talk to Photos
+  (export, deleting, renaming) cannot be tested that way and were checked by hand.
 - Last used with macOS 27.0.1 and osxphotos 0.78.3.
