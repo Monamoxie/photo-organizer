@@ -5,6 +5,7 @@ running it again later only brings what is new. Nothing in Photos is changed.
 """
 
 import argparse
+import json
 import pathlib
 import subprocess
 import sys
@@ -13,6 +14,8 @@ UPLOADED_ALBUM = "In the app"
 DEFAULT_ROOT = pathlib.Path.home() / "Desktop" / "To upload"
 # Written next to the exported files, so a later step knows exactly what was exported.
 UUIDS_FILE = ".exported-uuids.txt"
+# Which file name each exported photo should have, so a later audit can see what is missing.
+FILES_FILE = ".exported-files.json"
 REPORT_FILE = ".export-report.json"
 
 
@@ -47,6 +50,7 @@ def folder_name(name):
 
 
 def read_albums():
+    """Returns ({album label: [uuid]}, {uuid: original file name})."""
     import osxphotos
     from osxphotos.utils import get_system_library_path
 
@@ -55,15 +59,20 @@ def read_albums():
     print(f"Library: {library}")
     db = osxphotos.PhotosDB(dbfile=library)
     albums = {}
+    names = {}
     for album in db.album_info:
-        photos = [p.uuid for p in album.photos if not (p.hidden or p.intrash or p.shared)]
-        albums[label(album)] = photos
-    return albums
+        photos = [p for p in album.photos if not (p.hidden or p.intrash or p.shared)]
+        albums[label(album)] = [p.uuid for p in photos]
+        names.update({p.uuid: p.original_filename for p in photos})
+    return albums, names
 
 
-def export(uuids, destination):
+def export(uuids, destination, names):
     destination.mkdir(parents=True, exist_ok=True)
     (destination / UUIDS_FILE).write_text("\n".join(uuids) + "\n", encoding="utf-8")
+    (destination / FILES_FILE).write_text(
+        json.dumps({uuid: names.get(uuid) for uuid in uuids}, indent=1), encoding="utf-8"
+    )
     tool = pathlib.Path(sys.executable).parent / "osxphotos"
     command = [
         str(tool), "export", str(destination),
@@ -71,6 +80,7 @@ def export(uuids, destination):
         "--download-missing",  # originals that only live in iCloud are fetched first
         "--skip-edited",  # the untouched original, not the edited version
         "--skip-live",  # a Live Photo exports as its photo, not also as a short video
+        "--filename", "{original_name}",  # the camera's own file name, so an audit can match it
         "--update",  # running it again does not repeat files already exported
         "--report", str(destination / REPORT_FILE),
     ]
@@ -84,7 +94,7 @@ def main():
     args = parser.parse_args()
 
     print("Reading your library. This can take a few minutes...")
-    albums = read_albums()
+    albums, names = read_albums()
     uploaded = set(albums.get(UPLOADED_ALBUM, []))
 
     answer = args.album
@@ -116,7 +126,7 @@ def main():
 
     destination = args.to / folder_name(chosen)
     print(f"Exporting to {destination}")
-    code = export(todo, destination)
+    code = export(todo, destination, names)
     if code:
         print("The export reported a problem. Check the messages above.")
         return code

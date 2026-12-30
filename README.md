@@ -90,6 +90,21 @@ not your originals. This exports the real files instead.
 - Edited versions are not exported, only the original. A Live Photo exports as its photo.
 - Nothing in Photos is changed.
 
+## Audit an album after uploading
+
+Double-click **`Audit Album.command`** once you have uploaded an exported album and removed
+from its folder the photos you decided not to keep.
+
+1. It compares the folder with the list saved at export time.
+2. Files still in the folder are what you kept. It asks whether you uploaded them, and if yes
+   adds them to the album **In the app** (so the next export of that album skips them).
+3. Files missing from the folder are what you removed. It asks, and if yes puts them in an
+   album called **To delete**. In Photos open it, press Cmd+A, then Cmd+Delete.
+   (Plain Delete only removes them from the album.) They stay in Recently Deleted for 30 days.
+
+Nothing is deleted from Photos by the script itself. If the folder is empty it does nothing,
+because that looks the same as deleting every photo.
+
 ## Run it again later
 
 Just double-click the same file. Anything already in `Places`, `No location` or

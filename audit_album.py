@@ -1,0 +1,138 @@
+"""Compare an exported album folder with what was exported, then tidy up Photos.
+
+Run it after you have uploaded. Files still in the folder are what you kept (and
+uploaded). Files missing from the folder are what you decided not to keep.
+
+- The ones you kept can be added to the album "In the app".
+- The ones you removed are put in an album called "To delete", so you can open it
+  in Photos, press Cmd+A and then Cmd+Delete.
+
+Nothing is ever deleted from Photos by this script.
+"""
+
+import argparse
+import json
+import pathlib
+import re
+import sys
+from collections import defaultdict
+
+from export_album import DEFAULT_ROOT, FILES_FILE, UPLOADED_ALBUM
+
+DELETE_ALBUM = "To delete"
+COPY_SUFFIX = re.compile(r" \(\d+\)(?=\.[^.]*$|$)")
+
+
+def normal(name):
+    """A file name as it is compared: lowercase, without a " (1)" copy marker."""
+    return COPY_SUFFIX.sub("", name or "").casefold()
+
+
+def audit(expected, files):
+    """Split exported photos into (kept, gone, unsure) lists of uuids.
+
+    expected: {uuid: file name it was exported as}; files: names now in the folder.
+    Two photos with the same file name are told apart only when all or none are left;
+    when some are left they are "unsure" and the audit leaves them alone.
+    """
+    present = defaultdict(int)
+    for name in files:
+        present[normal(name)] += 1
+    groups = defaultdict(list)
+    for uuid, name in expected.items():
+        groups[normal(name)].append(uuid)
+    kept, gone, unsure = [], [], []
+    for name, uuids in groups.items():
+        have = present[name]
+        if have >= len(uuids):
+            kept += uuids
+        elif have == 0 and name:
+            gone += uuids
+        else:
+            unsure += uuids
+    return kept, gone, unsure
+
+
+def exported_folders(root):
+    return sorted(p for p in root.iterdir() if (p / FILES_FILE).is_file()) if root.is_dir() else []
+
+
+def ask(question):
+    return input(f"{question} (yes/no) > ").strip().casefold() in ("y", "yes")
+
+
+def add_to(album_name, uuids):
+    import photoscript
+
+    from organize import add_to_album
+
+    library = photoscript.PhotosLibrary()
+    album = library.make_album_folders(album_name, [])
+    return add_to_album(album, uuids)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", nargs="?", help="the exported album's folder name; asked for if left out")
+    parser.add_argument("--root", type=pathlib.Path, default=DEFAULT_ROOT, help="where the exports are")
+    args = parser.parse_args()
+
+    folders = exported_folders(args.root)
+    if not folders:
+        print(f"No exported albums found in {args.root}. Run Export Album first.")
+        return 1
+    chosen = None
+    wanted = (args.folder or "").strip().casefold()
+    if wanted:
+        found = [f for f in folders if wanted in f.name.casefold()]
+        exact = [f for f in found if f.name.casefold() == wanted]
+        found = exact or found
+        chosen = found[0] if len(found) == 1 else None
+    while chosen is None:
+        print("Exported albums:")
+        for f in folders:
+            print(f"    {f.name}")
+        answer = input("Which one? Type its name, or press Return to quit\n> ").strip().casefold()
+        if not answer:
+            return 0
+        found = [f for f in folders if answer in f.name.casefold()]
+        exact = [f for f in found if f.name.casefold() == answer]
+        found = exact or found
+        if len(found) == 1:
+            chosen = found[0]
+        else:
+            print("No match." if not found else "More than one matches. Type more of the name.")
+
+    expected = json.loads((chosen / FILES_FILE).read_text(encoding="utf-8"))
+    files = [p.name for p in chosen.iterdir() if p.is_file() and not p.name.startswith(".")]
+    kept, gone, unsure = audit(expected, files)
+    print()
+    print(f'"{chosen.name}": {len(expected)} were exported.')
+    print(f"  {len(kept)} are still in the folder (kept)")
+    print(f"  {len(gone)} are no longer in the folder (removed by you)")
+    if unsure:
+        print(f"  {len(unsure)} share a file name with another photo and cannot be told apart. They are left alone.")
+    if not kept:
+        print()
+        print("The folder has none of the exported files left. If you deleted the folder after")
+        print("uploading, that looks the same as deleting every photo, so nothing is done.")
+        return 1
+    for uuid in gone[:60]:
+        print(f"      removed: {expected[uuid]}")
+    if len(gone) > 60:
+        print(f"      ... and {len(gone) - 60} more")
+
+    print()
+    if ask(f'Did you upload the {len(kept)} files in the folder? Add them to "{UPLOADED_ALBUM}"?'):
+        failed = add_to(UPLOADED_ALBUM, kept)
+        print(f'Added to "{UPLOADED_ALBUM}". {failed} could not be found in Photos.')
+    if gone and ask(f'Put the {len(gone)} removed photos in an album called "{DELETE_ALBUM}"?'):
+        failed = add_to(DELETE_ALBUM, gone)
+        print(f'Done. {failed} could not be found in Photos.')
+        print(f'In Photos open "{DELETE_ALBUM}", press Cmd+A, then Cmd+Delete to delete them.')
+        print("(Plain Delete only removes them from the album.) They stay in Recently Deleted for 30 days.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
