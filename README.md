@@ -72,6 +72,24 @@ Hidden items, items in Recently Deleted and shared albums are left out.
 The list is saved as `photo-preview.txt` in this project folder. It shows where you have
 been. Git is set to ignore it, so it is not committed.
 
+## Export an album, ready to upload
+
+Dragging pictures out of the Photos app into a web page hands over small previews,
+not your originals. This exports the real files instead.
+
+1. Double-click **`Export Album.command`**.
+2. Wait while it reads the library, then type an album name (or part of it).
+3. It exports that album's untouched originals into `~/Desktop/To upload/<album name>/`
+   and opens the folder. Drag the files from there into the app.
+4. When the album is uploaded, delete the exported folder. The files are copies.
+
+- Photos already in an album called **In the app** are left out, so a later export of the
+  same album only brings what is new.
+- Originals that only live in iCloud are downloaded first, so the first run of a big album
+  can take a while. Try a small album first.
+- Edited versions are not exported, only the original. A Live Photo exports as its photo.
+- Nothing in Photos is changed.
+
 ## Run it again later
 
 Just double-click the same file. Anything already in `Places`, `No location` or
