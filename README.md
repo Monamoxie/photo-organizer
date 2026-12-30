@@ -83,8 +83,9 @@ not your originals. This exports the real files instead.
    and opens the folder. Drag the files from there into the app.
 4. When the album is uploaded, delete the exported folder. The files are copies.
 
-- Photos already in an album called **In the app** are left out, so a later export of the
-  same album only brings what is new.
+- If you keep an album called **Uploaded** and add photos to it yourself, they are left out of
+  later exports. Without that album, exporting an album again brings all of it again (the app
+  skips a photo that is already in the same book).
 - Originals that only live in iCloud are downloaded first, so the first run of a big album
   can take a while. Try a small album first.
 - Edited versions are not exported, only the original. A Live Photo exports as its photo.
@@ -96,8 +97,7 @@ Double-click **`Audit Album.command`** once you have uploaded an exported album 
 from its folder the photos you decided not to keep.
 
 1. It compares the folder with the list saved at export time.
-2. Files still in the folder are what you kept. It asks whether you uploaded them, and if yes
-   adds them to the album **In the app** (so the next export of that album skips them).
+2. Files still in the folder are what you kept. They are left alone in Photos.
 3. Files missing from the folder are what you removed. It lists them and asks whether to delete
    them from Photos now. Photos shows its own confirmation, and they stay in Recently Deleted for
    30 days. If direct deletion is not allowed, it offers to put them in an album called

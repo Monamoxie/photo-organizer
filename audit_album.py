@@ -3,11 +3,12 @@
 Run it after you have uploaded. Files still in the folder are what you kept (and
 uploaded). Files missing from the folder are what you decided not to keep.
 
-- The ones you kept can be added to the album "In the app".
-- The ones you removed are put in an album called "To delete", so you can open it
-  in Photos, press Cmd+A and then Cmd+Delete.
+- The ones you removed can be deleted from Photos, after you confirm in Photos itself.
+- If direct deletion is not allowed, they are put in an album called "To delete", so
+  you can open it in Photos, press Cmd+A and then Cmd+Delete.
 
-Nothing is ever deleted from Photos by this script.
+Nothing is deleted unless you answer yes. Photos keeps deleted items in Recently
+Deleted for 30 days.
 """
 
 import argparse
@@ -17,7 +18,7 @@ import re
 import sys
 from collections import defaultdict
 
-from export_album import DEFAULT_ROOT, FILES_FILE, REPORT_FILE, UPLOADED_ALBUM
+from export_album import DEFAULT_ROOT, FILES_FILE, REPORT_FILE
 
 DELETE_ALBUM = "To delete"
 COPY_SUFFIX = re.compile(r" \(\d+\)(?=\.[^.]*$|$)")
@@ -180,15 +181,16 @@ def main():
         print(f"      ... and {len(gone) - 60} more")
 
     print()
-    if ask(f'Did you upload the {len(kept)} files in the folder? Add them to "{UPLOADED_ALBUM}"?'):
-        failed = add_to(UPLOADED_ALBUM, kept)
-        print(f'Added to "{UPLOADED_ALBUM}". {failed} could not be found in Photos.')
-    if gone and ask(f"Delete the {len(gone)} removed photos from Photos now? Photos will ask you to confirm"):
+    print(f"The {len(kept)} files still in the folder are left alone in Photos.")
+    if not gone:
+        print("Nothing was removed, so there is nothing to delete.")
+        return 0
+    if ask(f"Delete the {len(gone)} removed photos from Photos now? Photos will ask you to confirm"):
         problem = delete_from_photos(gone)
         if problem is None:
             return 0
         print(problem)
-    if gone and ask(f'Put the {len(gone)} removed photos in an album called "{DELETE_ALBUM}" instead?'):
+    if ask(f'Put the {len(gone)} removed photos in an album called "{DELETE_ALBUM}" instead?'):
         failed = add_to(DELETE_ALBUM, gone)
         print(f'Done. {failed} could not be found in Photos.')
         print(f'In Photos open "{DELETE_ALBUM}", press Cmd+A, then Cmd+Delete to delete them.')

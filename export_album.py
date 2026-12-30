@@ -1,7 +1,8 @@
 """Export one album's original photos and videos to a folder, ready to upload.
 
-Photos in the album that are already in the album "In the app" are left out, so
-running it again later only brings what is new. Nothing in Photos is changed.
+If you keep an album called "Uploaded", photos in it are left out, so running this
+again only brings what is new. Without that album nothing is left out. Nothing in
+Photos is changed.
 """
 
 import argparse
@@ -10,7 +11,7 @@ import pathlib
 import subprocess
 import sys
 
-UPLOADED_ALBUM = "In the app"
+UPLOADED_ALBUM = "Uploaded"  # optional; you can add photos to it yourself
 DEFAULT_ROOT = pathlib.Path.home() / "Desktop" / "To upload"
 # Written next to the exported files, so a later step knows exactly what was exported.
 UUIDS_FILE = ".exported-uuids.txt"
@@ -119,7 +120,7 @@ def main():
 
     todo = not_yet_uploaded(albums[chosen], uploaded)
     done = len(albums[chosen]) - len(todo)
-    print(f'"{chosen}" has {len(albums[chosen])} items; {done} already in "{UPLOADED_ALBUM}", {len(todo)} to export.')
+    print(f'"{chosen}" has {len(albums[chosen])} items; {done} already in "{UPLOADED_ALBUM}", {len(todo)} to export.' if done else f'"{chosen}" has {len(albums[chosen])} items to export.')
     if not todo:
         print("Nothing to export.")
         return 0
