@@ -67,45 +67,6 @@ def read_albums():
     return albums, names
 
 
-VIDEO_EXTENSIONS = {".mov", ".mp4", ".m4v"}
-WEB_SUFFIX = ".web.mp4"
-
-
-def web_copy_name(name):
-    """"IMG_1.MOV" -> "IMG_1.web.mp4", or None for a file that needs no web copy."""
-    path = pathlib.PurePath(name)
-    if path.suffix.lower() not in VIDEO_EXTENSIONS or name.lower().endswith(WEB_SUFFIX):
-        return None
-    return path.stem + WEB_SUFFIX
-
-
-def make_web_copies(destination):
-    """Write a browser-friendly copy (H.264 video, AAC sound) beside each video.
-
-    iPhone videos are HEVC with PCM sound, which Safari plays but Firefox does not. The
-    original is not touched. The copy is about the same size as the original or smaller.
-    """
-    made = 0
-    for video in sorted(destination.iterdir()):
-        copy = web_copy_name(video.name)
-        if not copy or video.name.startswith("."):
-            continue
-        target = destination / copy
-        if target.exists():
-            continue
-        print(f"Making a web copy of {video.name}...")
-        result = subprocess.run(
-            ["avconvert", "--source", str(video), "--preset", "Preset1920x1080", "--output", str(target)],
-            capture_output=True, text=True,
-        )
-        if result.returncode or not target.exists():
-            print(f"  Could not convert {video.name}: {result.stdout.strip()} {result.stderr.strip()}")
-            target.unlink(missing_ok=True)
-        else:
-            made += 1
-    return made
-
-
 def export(uuids, destination, names):
     destination.mkdir(parents=True, exist_ok=True)
     (destination / UUIDS_FILE).write_text("\n".join(uuids) + "\n", encoding="utf-8")
@@ -169,10 +130,8 @@ def main():
     if code:
         print("The export reported a problem. Check the messages above.")
         return code
-    make_web_copies(destination)
     print()
     print(f"Done. Drag the files from {destination} into the app.")
-    print("Videos come with a .web.mp4 copy. Drag both together so the site can play it in any browser.")
     subprocess.run(["open", str(destination)])
     return 0
 

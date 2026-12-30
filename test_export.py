@@ -2,7 +2,7 @@
 
 import unittest
 
-from export_album import find, folder_name, not_yet_uploaded, web_copy_name
+from export_album import find, folder_name, not_yet_uploaded
 
 LABELS = [
     "Dundee",
@@ -45,16 +45,6 @@ class FolderTests(unittest.TestCase):
 
     def test_removes_colons(self):
         self.assertEqual(folder_name("Trip: day 1"), "Trip- day 1")
-
-
-class WebCopyTests(unittest.TestCase):
-    def test_videos_get_a_web_copy_name(self):
-        self.assertEqual(web_copy_name("IMG_8334.MOV"), "IMG_8334.web.mp4")
-        self.assertEqual(web_copy_name("clip.mp4"), "clip.web.mp4")
-
-    def test_photos_and_existing_web_copies_do_not(self):
-        self.assertIsNone(web_copy_name("IMG_1.HEIC"))
-        self.assertIsNone(web_copy_name("IMG_8334.web.mp4"))
 
 
 if __name__ == "__main__":

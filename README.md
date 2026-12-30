@@ -87,9 +87,6 @@ not your originals. This exports the real files instead.
   same album only brings what is new.
 - Originals that only live in iCloud are downloaded first, so the first run of a big album
   can take a while. Try a small album first.
-- Each video also gets a `.web.mp4` copy (H.264 video, AAC sound) beside it, made with the Mac's own
-  converter. iPhone videos use HEVC and PCM sound, which Firefox cannot play. Drag the `.MOV` and its
-  `.web.mp4` into the app together: the `.MOV` is kept as the original and the copy is what the site plays.
 - Edited versions are not exported, only the original. A Live Photo exports as its photo.
 - Nothing in Photos is changed.
 
