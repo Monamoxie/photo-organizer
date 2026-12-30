@@ -11,12 +11,15 @@ import pathlib
 import subprocess
 import sys
 
+from marks import strip_mark
+
 UPLOADED_ALBUM = "Uploaded"  # optional; you can add photos to it yourself
 DEFAULT_ROOT = pathlib.Path.home() / "Desktop" / "To upload"
 # Written next to the exported files, so a later step knows exactly what was exported.
 UUIDS_FILE = ".exported-uuids.txt"
 # Which file name each exported photo should have, so a later audit can see what is missing.
 FILES_FILE = ".exported-files.json"
+ALBUM_FILE = ".exported-album.json"  # which album was exported, so the audit can find it again
 REPORT_FILE = ".export-report.json"
 
 
@@ -30,13 +33,14 @@ def find(labels, answer):
     wanted = answer.strip().casefold()
     if not wanted:
         return []
-    exact = [name for name in labels if name.casefold() == wanted]
-    by_title = [name for name in labels if name.rsplit("/", 1)[-1].casefold() == wanted]
+    plain = {name: strip_mark(name).casefold() for name in labels}  # a finished-tick does not matter
+    exact = [name for name in labels if plain[name] == wanted]
+    by_title = [name for name in labels if plain[name].rsplit("/", 1)[-1] == wanted]
     if exact:
         return exact
     if by_title:
         return by_title
-    return [name for name in labels if wanted in name.casefold()]
+    return [name for name in labels if wanted in plain[name]]
 
 
 def not_yet_uploaded(uuids, uploaded):
@@ -46,12 +50,12 @@ def not_yet_uploaded(uuids, uploaded):
 
 def folder_name(name):
     """A safe folder name from an album label: only its last part, no slashes."""
-    last = name.rsplit("/", 1)[-1].strip() or "album"
+    last = strip_mark(name).rsplit("/", 1)[-1].strip() or "album"
     return last.replace(":", "-")
 
 
 def read_albums():
-    """Returns ({album label: [uuid]}, {uuid: original file name})."""
+    """Returns ({album label: [uuid]}, {uuid: original file name}, {album label: album uuid})."""
     import osxphotos
     from osxphotos.utils import get_system_library_path
 
@@ -61,16 +65,20 @@ def read_albums():
     db = osxphotos.PhotosDB(dbfile=library)
     albums = {}
     names = {}
+    album_ids = {}
     for album in db.album_info:
         photos = [p for p in album.photos if not (p.hidden or p.intrash or p.shared)]
         albums[label(album)] = [p.uuid for p in photos]
+        album_ids[label(album)] = album.uuid
         names.update({p.uuid: p.original_filename for p in photos})
-    return albums, names
+    return albums, names, album_ids
 
 
-def export(uuids, destination, names):
+def export(uuids, destination, names, album=None):
     destination.mkdir(parents=True, exist_ok=True)
     (destination / UUIDS_FILE).write_text("\n".join(uuids) + "\n", encoding="utf-8")
+    if album:
+        (destination / ALBUM_FILE).write_text(json.dumps(album, ensure_ascii=False), encoding="utf-8")
     (destination / FILES_FILE).write_text(
         json.dumps({uuid: names.get(uuid) for uuid in uuids}, indent=1), encoding="utf-8"
     )
@@ -95,7 +103,7 @@ def main():
     args = parser.parse_args()
 
     print("Reading your library. This can take a few minutes...")
-    albums, names = read_albums()
+    albums, names, album_ids = read_albums()
     uploaded = set(albums.get(UPLOADED_ALBUM, []))
 
     answer = args.album
@@ -127,7 +135,7 @@ def main():
 
     destination = args.to / folder_name(chosen)
     print(f"Exporting to {destination}")
-    code = export(todo, destination, names)
+    code = export(todo, destination, names, {"label": chosen, "uuid": album_ids.get(chosen)})
     if code:
         print("The export reported a problem. Check the messages above.")
         return code

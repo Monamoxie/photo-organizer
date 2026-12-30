@@ -117,6 +117,13 @@ from its folder the photos you decided not to keep.
    **To delete** instead: open it in Photos, press Cmd+A, then Cmd+Delete.
    (Plain Delete only removes them from the album.)
 
+4. Last, it asks whether to mark the album as finished. If yes, it puts a green tick in front of the
+   album's name in Photos (`✅ 2025 Hamburg`), so you can see in the sidebar which albums are done.
+   The tick is ignored everywhere else: Export Album still finds the album by its plain name, and the
+   new-albums list does not treat it as a new album. To undo it, rename the album by hand. If new photos
+   later land in the same place and year, the organiser makes a fresh `2025 Hamburg` album for them,
+   so the finished one stays finished.
+
 Nothing is deleted unless you answer yes and confirm in Photos. If the folder is empty it does nothing,
 because that looks the same as deleting every photo.
 

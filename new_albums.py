@@ -10,6 +10,8 @@ import pathlib
 import re
 import subprocess
 
+from marks import strip_mark
+
 HERE = pathlib.Path(__file__).resolve().parent
 KNOWN = HERE / "known-albums.json"
 PREVIEW = HERE / "photo-preview.txt"
@@ -18,10 +20,10 @@ LINE = re.compile(r"^\s{2,}(.+?)\s{2,}\((\d+)\)\s*$")
 
 
 def tidy(counts):
-    """Album names without stray spaces at either end (Photos allows them, the sheet drops them)."""
+    """Album names without stray spaces or a finished-tick (Photos allows spaces, the sheet drops them)."""
     out = {}
     for name, count in counts.items():
-        key = name.strip()
+        key = strip_mark(name.strip())
         out[key] = out.get(key, 0) + count
     return out
 

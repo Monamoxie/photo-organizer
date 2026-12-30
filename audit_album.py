@@ -18,7 +18,8 @@ import re
 import sys
 from collections import defaultdict
 
-from export_album import DEFAULT_ROOT, FILES_FILE, REPORT_FILE
+from export_album import ALBUM_FILE, DEFAULT_ROOT, FILES_FILE, REPORT_FILE
+from marks import MARK, is_marked, marked
 
 DELETE_ALBUM = "To delete"
 COPY_SUFFIX = re.compile(r" \(\d+\)(?=\.[^.]*$|$)")
@@ -129,6 +130,31 @@ def delete_from_photos(uuids):
         return f"Could not delete directly ({e})."
 
 
+def mark_done(folder):
+    """Put a tick in front of the album's name in Photos. Returns a message."""
+    import photoscript
+
+    library = photoscript.PhotosLibrary()
+    saved = folder / ALBUM_FILE
+    info = json.loads(saved.read_text(encoding="utf-8")) if saved.is_file() else {}
+    album = None
+    try:
+        if info.get("uuid"):
+            album = library.album(uuid=info["uuid"])
+        if album is None:  # an older export: look it up by name
+            wanted = (info.get("label") or folder.name).rsplit("/", 1)[-1]
+            matches = [a for a in library.albums() if a.name.strip() in (wanted, MARK + " " + wanted)]
+            album = matches[0] if len(matches) == 1 else None
+    except Exception as e:
+        return f"Could not find the album in Photos ({e})."
+    if album is None:
+        return "Could not tell which album that is, so its name was not changed."
+    if is_marked(album.name):
+        return f'"{album.name}" already has the tick.'
+    album.name = marked(album.name)
+    return f'Renamed to "{album.name}".'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", nargs="?", help="the exported album's folder name; asked for if left out")
@@ -184,17 +210,22 @@ def main():
     print(f"The {len(kept)} files still in the folder are left alone in Photos.")
     if not gone:
         print("Nothing was removed, so there is nothing to delete.")
-        return 0
-    if ask(f"Delete the {len(gone)} removed photos from Photos now? Photos will ask you to confirm"):
-        problem = delete_from_photos(gone)
-        if problem is None:
-            return 0
-        print(problem)
-    if ask(f'Put the {len(gone)} removed photos in an album called "{DELETE_ALBUM}" instead?'):
-        failed = add_to(DELETE_ALBUM, gone)
-        print(f'Done. {failed} could not be found in Photos.')
-        print(f'In Photos open "{DELETE_ALBUM}", press Cmd+A, then Cmd+Delete to delete them.')
-        print("(Plain Delete only removes them from the album.) They stay in Recently Deleted for 30 days.")
+    else:
+        deleted = False
+        if ask(f"Delete the {len(gone)} removed photos from Photos now? Photos will ask you to confirm"):
+            problem = delete_from_photos(gone)
+            deleted = problem is None
+            if problem:
+                print(problem)
+        if not deleted and ask(f'Put the {len(gone)} removed photos in an album called "{DELETE_ALBUM}" instead?'):
+            failed = add_to(DELETE_ALBUM, gone)
+            print(f'Done. {failed} could not be found in Photos.')
+            print(f'In Photos open "{DELETE_ALBUM}", press Cmd+A, then Cmd+Delete to delete them.')
+            print("(Plain Delete only removes them from the album.) They stay in Recently Deleted for 30 days.")
+
+    print()
+    if ask(f"Mark this album as finished by putting {MARK} in front of its name in Photos?"):
+        print(mark_done(chosen))
     return 0
 
 

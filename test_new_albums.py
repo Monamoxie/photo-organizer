@@ -2,6 +2,7 @@
 
 import unittest
 
+from marks import marked
 from new_albums import as_rows, compare, parse_preview, tidy, with_plan
 
 PREVIEW = """NEW ALBUMS (name, number of items)
@@ -61,6 +62,13 @@ class PlanTests(unittest.TestCase):
         plan = {(("Places", "Germany"), "2025 Hamburg"): ["a", "b"]}
         current = with_plan({"Places/Germany/2025 Hamburg": 5}, plan)
         self.assertEqual(compare({"Places/Germany/2025 Hamburg": 5}, current), ([], [("Places/Germany/2025 Hamburg", 5, 7)]))
+
+
+class MarkTests(unittest.TestCase):
+    def test_a_finished_album_does_not_look_new_in_the_sheet(self):
+        known = {"Places/Germany/Munich/2024 Munich": 217}
+        current = tidy({"Places/Germany/Munich/" + marked("2024 Munich"): 217})
+        self.assertEqual(compare(known, current), ([], []))
 
 
 class RowsTests(unittest.TestCase):
