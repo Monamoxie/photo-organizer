@@ -72,18 +72,18 @@ Hidden items, items in Recently Deleted and shared albums are left out.
 The list is saved as `photo-preview.txt` in this project folder. It shows where you have
 been. Git is set to ignore it, so it is not committed.
 
-## List new albums for your sheet
+## New albums for your sheet
 
-Double-click **`New Albums.command`**. It reads the library and prints the albums that are new
-since you last looked, as rows of `Album`, `To do`, `Items`, and copies them to the clipboard.
-Paste them at the bottom of your sheet. Albums already in the sheet that have gained photos are
-listed separately, so you can set them back to To do.
+`Organise Photos.command` also prints the albums that are new since you last ran it, as rows
+of `Album`, `To do`, `Items`, and copies them to the clipboard. Paste them at the bottom of
+your sheet. This includes the albums it is about to create for new photos. Albums already in
+your sheet that have gained photos are listed separately, so you can set them back to To do.
 
 - It remembers what it has shown you in `known-albums.json` (not committed). It asks "Have you
   pasted them?" before remembering, so nothing is lost if you stop halfway.
 - The first run starts from your last `photo-preview.txt`, so only albums created after that appear.
-- Run **`Organise Photos.command`** first when you have added new photos, so they are sorted into
-  albums, then run this.
+- Names are compared without stray spaces, because Photos allows a trailing space in an album
+  name and the sheet drops it.
 
 ## Export an album, ready to upload
 

@@ -2,7 +2,7 @@
 
 import unittest
 
-from new_albums import as_rows, compare, parse_preview
+from new_albums import as_rows, compare, parse_preview, tidy, with_plan
 
 PREVIEW = """NEW ALBUMS (name, number of items)
 
@@ -40,6 +40,27 @@ class CompareTests(unittest.TestCase):
 
     def test_helper_albums_are_ignored(self):
         self.assertEqual(compare({}, {"To delete": 7, "Uploaded": 9, "Real": 2}), ([("Real", 2)], []))
+
+
+class TidyTests(unittest.TestCase):
+    def test_trailing_spaces_do_not_make_an_album_look_new(self):
+        known = parse_preview("YOUR CURRENT ALBUMS\n\n    Fashion and Photoshoots   (56)\n    Movie   (4)\n")
+        current = tidy({"Fashion and Photoshoots ": 56, "Movie ": 4})
+        self.assertEqual(compare(known, current), ([], []))
+
+
+class PlanTests(unittest.TestCase):
+    def test_planned_albums_count_as_new(self):
+        plan = {(("Places", "Germany"), "2027 Hamburg"): ["a", "b", "c"]}
+        current = with_plan({"Art": 1}, plan)
+        new, grown = compare({"Art": 1}, current)
+        self.assertEqual(new, [("Places/Germany/2027 Hamburg", 3)])
+        self.assertEqual(grown, [])
+
+    def test_photos_added_to_an_existing_album_count_as_growth(self):
+        plan = {(("Places", "Germany"), "2025 Hamburg"): ["a", "b"]}
+        current = with_plan({"Places/Germany/2025 Hamburg": 5}, plan)
+        self.assertEqual(compare({"Places/Germany/2025 Hamburg": 5}, current), ([], [("Places/Germany/2025 Hamburg", 5, 7)]))
 
 
 class RowsTests(unittest.TestCase):

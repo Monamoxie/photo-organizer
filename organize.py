@@ -212,6 +212,9 @@ def main():
     parser.add_argument("--hours", type=float, default=3.0, help="window for guesses")
     args = parser.parse_args()
 
+    from new_albums import load_known, report
+
+    known = load_known()  # before the preview file is rewritten below
     print("Reading your library. This can take a few minutes...")
     items, existing = read_library()
     plan = build_plan(items, args.min, args.hours)
@@ -222,6 +225,7 @@ def main():
     print(f"{len(plan)} albums, {total} items.")
     print("Nothing in Photos has changed yet. Opening the list of new albums...")
     subprocess.run(["open", "-e", str(preview)])  # -e opens it in TextEdit
+    report(existing, plan, known)  # new albums since last time, copied for your sheet
 
     while plan:
         print()
