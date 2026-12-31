@@ -1,7 +1,7 @@
 """Sort the Photos library into folders and albums by place and year.
 
-Shows a preview first and asks before creating anything. It creates folders and
-albums and adds photos to them. It never deletes or edits anything.
+Shows a preview first and asks before creating anything. Only creates folders and
+albums and adds photos to them; nothing is deleted or edited.
 """
 
 import argparse
@@ -14,11 +14,15 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
 
-PLACES = "Places"
-NO_LOCATION = "No location"
-SCREENSHOTS = "Screenshots"
+from photo_organizer import config
+
+CONFIG = config.load()
+FOLDERS = CONFIG["folders"]
+PLACES = FOLDERS["places"]
+NO_LOCATION = FOLDERS["no_location"]
+SCREENSHOTS = FOLDERS["screenshots"]
+UNKNOWN = FOLDERS["unknown_place"]
 MANAGED = (PLACES, NO_LOCATION, SCREENSHOTS)
-UNKNOWN = "Unknown place"
 
 
 @dataclass
@@ -29,11 +33,11 @@ class Item:
     country: Optional[str] = None
     city: Optional[str] = None
     screenshot: bool = False
-    placed: bool = False  # already in an album under one of the MANAGED folders
+    placed: bool = False  # already in an album under one of the folders this tool manages
 
 
 def clean(name):
-    # "/" would read as a folder separator
+    # a "/" would read as a folder separator
     return name.replace("/", "-").strip() if name else None
 
 
@@ -51,8 +55,13 @@ def nearest_place(item, located, times, window):
     return min(near, key=lambda pair: pair[0])[1]
 
 
-def build_plan(items, min_size=5, hours=3.0):
+def build_plan(items, min_size=None, hours=None, cfg=None):
     """Return {(folder path, album name): [uuid]} for photos not yet placed."""
+    cfg = cfg or CONFIG
+    names = cfg["album_names"]
+    min_size = cfg["min_items_per_city"] if min_size is None else min_size
+    hours = cfg["guess_within_hours"] if hours is None else hours
+
     located = sorted(
         (i for i in items if i.has_location and i.country and not i.screenshot),
         key=lambda i: i.date.timestamp(),
@@ -66,7 +75,7 @@ def build_plan(items, min_size=5, hours=3.0):
             if match:
                 guesses[item.uuid] = match
 
-    # Sizes include placed photos, so album names stay the same on a second run.
+    # Counts include photos already placed, so album names stay the same on a second run.
     sizes = Counter((i.country, i.city, i.date.year) for i in located)
     guess_sizes = Counter(
         (guesses[i.uuid].country, guesses[i.uuid].city, i.date.year)
@@ -74,10 +83,10 @@ def build_plan(items, min_size=5, hours=3.0):
         if i.uuid in guesses
     )
 
-    def place_album(country, city, year, counts, label):
+    def place_album(country, city, year, counts, kind):
         if city and counts[(country, city, year)] >= min_size:
-            return (PLACES, country, city), f"{year} {label}{city}"
-        return (PLACES, country), f"{year} {label}Other {country}"
+            return (PLACES, country, city), names[kind].format(year=year, city=city, country=country)
+        return (PLACES, country), names["other"].format(year=year, city=city or "", country=country)
 
     plan = defaultdict(list)
     for item in sorted(items, key=lambda i: i.date.timestamp()):
@@ -85,17 +94,17 @@ def build_plan(items, min_size=5, hours=3.0):
             continue
         year = item.date.year
         if item.screenshot:
-            key = ((SCREENSHOTS,), f"{year} {SCREENSHOTS}")
+            key = ((SCREENSHOTS,), names["screenshots"].format(year=year))
         elif item.has_location:
             if item.country:
-                key = place_album(item.country, item.city, year, sizes, "")
+                key = place_album(item.country, item.city, year, sizes, "city")
             else:
-                key = ((PLACES, UNKNOWN), f"{year} {UNKNOWN}")
+                key = ((PLACES, UNKNOWN), names["unknown_place"].format(year=year))
         elif item.uuid in guesses:
             guess = guesses[item.uuid]
-            key = place_album(guess.country, guess.city, year, guess_sizes, "Probably ")
+            key = place_album(guess.country, guess.city, year, guess_sizes, "guess")
         else:
-            key = ((NO_LOCATION,), f"{year} {NO_LOCATION}")
+            key = ((NO_LOCATION,), names["no_location"].format(year=year))
         plan[key].append(item.uuid)
     return dict(plan)
 
@@ -151,7 +160,7 @@ def write_preview(path, plan, existing):
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-# Photos asks for confirmation on each add, so add in as few steps as possible.
+# Photos asks to confirm each add, so photos go in as few batches as possible.
 ADD_SCRIPT = """
 on run {albumID, itemIDs}
     with timeout of 3600 seconds
@@ -208,18 +217,19 @@ def pick(plan, answer):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--min", type=int, default=5, help="smallest city album")
-    parser.add_argument("--hours", type=float, default=3.0, help="window for guesses")
+    parser.add_argument("--min", type=int, default=None, help="items a city needs in a year to get its own album")
+    parser.add_argument("--hours", type=float, default=None, help="how close in time a photo must be to guess its place")
     args = parser.parse_args()
 
-    from new_albums import load_known, report
+    from photo_organizer.new_albums import load_known, report
 
     known = load_known()  # before the preview file is rewritten below
     print("Reading your library. This can take a few minutes...")
     items, existing = read_library()
     plan = build_plan(items, args.min, args.hours)
 
-    preview = pathlib.Path(__file__).resolve().parent / "photo-preview.txt"
+    preview = config.data_folder() / "photo-preview.txt"
+    preview.parent.mkdir(parents=True, exist_ok=True)
     write_preview(preview, plan, existing)
     total = sum(len(uuids) for uuids in plan.values())
     print(f"{len(plan)} albums, {total} items.")

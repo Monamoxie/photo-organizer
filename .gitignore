@@ -1,5 +1,3 @@
 __pycache__/
 .DS_Store
-photo-preview.txt
-known-albums.json
-review-state/
+config.json

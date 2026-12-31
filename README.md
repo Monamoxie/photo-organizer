@@ -1,198 +1,227 @@
-# Photo organiser
+<p align="center">
+  <img src="assets/logo.svg" alt="Photo Organizer logo" width="120">
+</p>
 
-Sorts an Apple Photos library on a Mac into folders and albums by country, city
-and year, to make it easier to review a large collection.
+<h1 align="center">Photo Organizer</h1>
 
-It runs on your Mac. It creates folders and albums and adds photos to them. It
-never deletes or edits photos, and leaves your own albums as they are.
+<p align="center">
+  Sort a big Apple Photos library into albums by place and year, pick the best of your near-duplicate shots, and move finished albums out of iCloud without losing track.
+</p>
 
-## What you get
+<p align="center">
+  <a href="https://github.com/Monamoxie/photo-organizer/actions/workflows/tests.yml"><img src="https://github.com/Monamoxie/photo-organizer/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
+  <img src="https://img.shields.io/badge/platform-macOS-lightgrey" alt="macOS">
+  <img src="https://img.shields.io/badge/python-3.9%2B-blue" alt="Python 3.9+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-green" alt="MIT licence"></a>
+</p>
+
+## Why this exists
+
+I had years of photos in iCloud and wanted to move them into my own storage, a trip at a time. Doing that by hand meant scrolling through tens of thousands of photos with no structure, and the same few problems kept coming up:
+
+1. **Nothing was grouped.** Photos shows a timeline. I wanted one album per place and year, such as "2024 Munich", and a folder tree to find them in.
+2. **Dragging photos out of the Photos app hands you small previews, not your originals.** I needed a way to export the real files for one album at a time.
+3. **Once an album was uploaded, I had to know what to delete from iCloud.** I'd remove the shots I didn't want to keep from the exported folder, and the rest needed to be checked against what I'd exported.
+4. **Every album was full of near-duplicates.** Ten shots of the same view, taken seconds apart. Choosing between them by hand takes hours.
+5. **I lost track of which albums were done.** Photos has no colour labels or status.
+
+Each problem became a command. They share one config and one way of working: they read your library, show you what they found, and change nothing in Photos until you say yes.
+
+## The four commands
+
+| Command | What it does | Changes Photos? |
+|---|---|---|
+| `organise` | Creates folders and albums by country, city and year, and files your photos into them. | Adds albums. Never deletes or edits photos. |
+| `export` | Copies one album's original files to a folder, ready to upload. | No |
+| `review` | Finds groups of similar shots in an album and lets you choose which to keep, side by side in your browser. | Only if you press Finish and confirm in Photos |
+| `audit` | After you've uploaded, compares the exported folder with what you kept, then offers to delete the rest from Photos. | Only if you answer yes and confirm in Photos |
+
+A typical album goes through them in this order:
+
+```
+organise  →  review  →  export  →  (upload somewhere)  →  audit
+ sort into    drop the    originals    your own            delete what you
+ albums       near-dupes  to a folder  storage             didn't keep, tick
+                                                           the album as done
+```
+
+Everything is optional. Use only `review` if that's all you need.
+
+### organise
+
+Reads the library and proposes this structure:
 
 ```
 Places/
-  <Country>/
-    <City>/
-      2025 <City>
-      2025 Probably <City>
-    2025 Other <Country>
+  Germany/
+    Munich/
+      2024 Munich
+      2024 Probably Munich
+    2024 Other Germany
   Unknown place/
-    2025 Unknown place
+    2024 Unknown place
 No location/
-  2025 No location
+  2024 No location
 Screenshots/
-  2025 Screenshots
+  2024 Screenshots
 ```
-
-(`2025` stands for whichever year the photos were taken.)
 
 | Album | What goes in it |
 |---|---|
-| `2025 <City>` | Photos and videos with a location in that city that year |
-| `2025 Probably <City>` | No location, but taken within 3 hours of a photo from that city. It is a guess |
-| `2025 Other <Country>` | Places with fewer than 5 items that year |
-| `2025 Unknown place` | Has a location, but Photos has no country name for it |
-| `2025 No location` | No location and nothing nearby in time to guess from |
-| `2025 Screenshots` | Screenshots |
+| `2024 Munich` | Photos and videos located in that city that year |
+| `2024 Probably Munich` | No location, but taken within 3 hours of a photo from that city. A guess |
+| `2024 Other Germany` | Places with fewer than 5 items that year |
+| `2024 Unknown place` | Has a location, but Photos has no country name for it |
+| `2024 No location` | No location and nothing nearby in time to guess from |
+| `2024 Screenshots` | Screenshots |
 
-Hidden items, items in Recently Deleted and shared albums are left out.
+It writes the proposal to a text file and opens it. Nothing has changed yet. You then type one album name to create just that album, or `all`. Photos asks you to confirm.
 
-## Set up on a new Mac
+Running it again later only sorts photos that aren't in one of these folders yet. Hidden photos, Recently Deleted and shared albums are ignored. To undo everything, delete the `Places`, `No location` and `Screenshots` folders in Photos. Your photos stay in the library.
 
-1. Open **Photos**. In **Settings → iCloud**, turn on **iCloud Photos** and wait
-   for syncing to finish. "Optimise Mac Storage" is fine.
-2. Open the **Terminal** app and install [uv](https://docs.astral.sh/uv/):
+It also prints albums that are new since the last run, as rows copied to your clipboard (`album`, `status`, `items`), so you can keep a progress spreadsheet. This is optional.
+
+### export
+
+Exports one album's untouched originals (not edited versions) to `~/Desktop/To upload/<album name>/` and opens the folder. Originals that only live in iCloud are downloaded first, so a big album can take a while.
+
+If you keep an album called **Uploaded** and add photos to it yourself, they are skipped on later exports.
+
+### review
+
+Groups photos from one album that were taken within 30 seconds of each other and look alike. It opens a page in your browser showing one group at a time. The photo Photos scores highest is marked "suggested" and set to keep. Click a photo to flip it between keep and drop.
+
+- Keys: `←` `→` move between groups, `1`–`9` flip a photo, `K` keeps the whole group.
+- Your choices are saved as you go, so you can stop and resume.
+- Nothing happens in Photos until you press **Finish**. It then offers to delete the dropped photos (Photos asks you to confirm), or gather them in a "To delete" album.
+- Videos are left out. Photos with no look-alike are left alone and not shown.
+
+How it decides what looks alike: each photo is shrunk to a 9×9 greyscale picture with the Mac's built-in `sips`, turned into a 64-bit fingerprint of how brightness changes across it (a difference hash), and two photos count as alike when fewer than 16 of those bits differ. The ranking uses the quality score Photos already computed. It cannot tell a better smile from a worse one, so it suggests and you decide.
+
+The page is served only on your own Mac (`127.0.0.1`) and stops when you finish. No photo leaves your computer.
+
+### audit
+
+Run it after you've uploaded an exported album and deleted from the exported folder the photos you don't want to keep.
+
+1. It compares the folder with the list saved at export time.
+2. Files still in the folder are kept and left alone.
+3. Files missing from the folder are listed. It skips any you've already deleted in Photos, then asks whether to delete the rest. Photos shows its own confirmation, and the photos stay in Recently Deleted for 30 days. If direct deletion isn't allowed, it puts them in a "To delete" album instead.
+4. It asks whether to mark the album as finished by putting ✅ in front of its name (`✅ 2024 Munich`), so you can see in the sidebar which albums are done. The tick goes in front because the sidebar cuts long names off at the end.
+
+If the folder has no kept files left, it does nothing, because that looks the same as deleting every photo.
+
+## Install
+
+You need a Mac with the Photos app and [uv](https://docs.astral.sh/uv/).
+
+1. In Photos, open **Settings → iCloud** and make sure iCloud Photos has finished syncing. "Optimise Mac Storage" is fine.
+2. Install uv and [osxphotos](https://github.com/RhetTbull/osxphotos), which this project uses to read the library:
 
    ```sh
    curl -LsSf https://astral.sh/uv/install.sh | sh
-   ```
-
-3. Close Terminal, open it again, and install
-   [osxphotos](https://github.com/RhetTbull/osxphotos):
-
-   ```sh
    uv tool install --python 3.13 osxphotos
    ```
 
-4. In **System Settings → Privacy & Security → Full Disk Access**, turn on
-   **Terminal**, then quit and reopen it.
-5. Download this project with `git clone`.
+3. In **System Settings → Privacy & Security → Full Disk Access**, turn on **Terminal**, then quit and reopen it.
+4. Get the code:
+
+   ```sh
+   git clone https://github.com/Monamoxie/photo-organizer.git
+   cd photo-organizer
+   ```
 
 ## Run it
 
-1. In Finder, double-click **`Organise Photos.command`**.
-2. Wait while it reads the library. The list of proposed albums opens in
-   TextEdit. Nothing has changed yet.
-3. In the Terminal window, choose:
-   - type one album name, such as `2025 Screenshots`, to create only that one
-   - type `all` to create everything
-   - press Return to quit
-4. Photos asks you to confirm the changes, about once per album. If macOS asks
-   to let Terminal control Photos, allow it.
-
-The list is saved as `photo-preview.txt` in this project folder. It shows where you have
-been. Git is set to ignore it, so it is not committed.
-
-## New albums for your sheet
-
-`Organise Photos.command` also prints the albums that are new since you last ran it, as rows
-of `Album`, `To do`, `Items`, and copies them to the clipboard. Paste them at the bottom of
-your sheet. This includes the albums it is about to create for new photos. Albums already in
-your sheet that have gained photos are listed separately, so you can set them back to To do.
-
-- It remembers what it has shown you in `known-albums.json` (not committed). It asks "Have you
-  pasted them?" before remembering, so nothing is lost if you stop halfway.
-- The first run starts from your last `photo-preview.txt`, so only albums created after that appear.
-- Names are compared without stray spaces, because Photos allows a trailing space in an album
-  name and the sheet drops it.
-
-## Export an album, ready to upload
-
-Dragging pictures out of the Photos app into a web page hands over small previews,
-not your originals. This exports the real files instead.
-
-1. Double-click **`Export Album.command`**.
-2. Wait while it reads the library, then type an album name (or part of it).
-3. It exports that album's untouched originals into `~/Desktop/To upload/<album name>/`
-   and opens the folder. Drag the files from there into the app.
-4. When the album is uploaded, delete the exported folder. The files are copies.
-
-- If you keep an album called **Uploaded** and add photos to it yourself, they are left out of
-  later exports. Without that album, exporting an album again brings all of it again (the app
-  skips a photo that is already in the same book).
-- Originals that only live in iCloud are downloaded first, so the first run of a big album
-  can take a while. Try a small album first.
-- Edited versions are not exported, only the original. A Live Photo exports as its photo.
-- Nothing in Photos is changed.
-
-## Audit an album after uploading
-
-Double-click **`Audit Album.command`** once you have uploaded an exported album and removed
-from its folder the photos you decided not to keep.
-
-1. It compares the folder with the list saved at export time.
-2. Files still in the folder are what you kept. They are left alone in Photos.
-3. Files missing from the folder are what you removed. It first checks which of them are still in Photos and skips any you already deleted there. It lists them and asks whether to delete
-   them from Photos now. Photos shows its own confirmation, and they stay in Recently Deleted for
-   30 days. If direct deletion is not allowed, it offers to put them in an album called
-   **To delete** instead: open it in Photos, press Cmd+A, then Cmd+Delete.
-   (Plain Delete only removes them from the album.)
-4. Last, it asks whether to mark the album as finished. If yes, it puts a green tick in front of the
-   album's name in Photos (`✅ 2025 Hamburg`), so you can see in the sidebar which albums are done. The tick goes in front, not at the end, because the sidebar cuts long names off and a tick at the end could be hidden.
-   The tick is ignored everywhere else: Export Album still finds the album by its plain name, and the
-   new-albums list does not treat it as a new album. To undo it, rename the album by hand. If new photos
-   later land in the same place and year, the organiser makes a fresh `2025 Hamburg` album for them,
-   so the finished one stays finished.
-
-Nothing is deleted unless you answer yes and confirm in Photos. If the folder is empty it does nothing,
-because that looks the same as deleting every photo.
-
-## Review similar shots
-
-Double-click **Review Similar.command**, type an album's name, and wait a few minutes while it reads the album.
-
-It looks for photos taken within 30 seconds of each other that also look alike, and opens a page in your browser showing one group at a time, side by side. The shot Photos scores highest is marked "suggested" and set to keep; the others are set to drop. Click a photo to flip it between keep (green) and drop (red). Arrow keys move between groups, number keys flip a photo, K keeps the whole group.
-
-Nothing happens in Photos until you press **Finish**. Then it offers to delete the dropped photos (Photos asks you to confirm), or to gather them in an album called "To delete" instead. Your choices are saved as you go, so you can stop and carry on later.
-
-Good to know:
-- Videos are left out.
-- It cannot tell a better smile from a worse one. It suggests, you decide.
-- The page runs only on your Mac and closes when you finish. No photo leaves your computer.
-- Options: `--seconds 30` (how far apart in time) and `--similar 16` (how alike; higher groups more loosely).
-- Try it on one small album first.
-
-## Run it again later
-
-Just double-click the same file. Anything already in `Places`, `No location` or
-`Screenshots` is skipped, so only new items are sorted. They are added to the
-existing albums, or to a new album if there isn't one yet.
-
-Things to know:
-
-- **Wait for new photos to reach your Mac** before running, and give Photos time
-  to work out their place names.
-- **Items are not moved once sorted.** If a city had fewer than 5 items, they stay
-  in `Other` even if later photos give that city its own album.
-- **Moving something yourself:** add it to the right album, then remove it from
-  the old one. Later runs leave it alone.
-- **Deleting an album** (not the photos) means the next run sorts them again.
-
-## Options
-
-To change the rules, run it from Terminal in this folder:
+Either double-click a file in the `commands/` folder, or run from Terminal using the Python that osxphotos installed:
 
 ```sh
-~/.local/share/uv/tools/osxphotos/bin/python organize.py --min 10 --hours 1
+~/.local/share/uv/tools/osxphotos/bin/python -m photo_organizer --help
+~/.local/share/uv/tools/osxphotos/bin/python -m photo_organizer review "2024 Munich"
 ```
 
-| Option | Default | Meaning |
+If you installed osxphotos somewhere else, set `PHOTO_ORGANIZER_PYTHON` to that Python before double-clicking.
+
+The first time, macOS may ask to let Terminal control Photos, and to give Terminal access to Photos. Allow both.
+
+## Configure it
+
+Copy `config.example.json` to `config.json` and change what you like. Anything you leave out keeps its default. `config.json` is ignored by git.
+
+| Setting | Default | Meaning |
 |---|---|---|
-| `--min` | 5 | Items a city needs in a year to get its own album |
-| `--hours` | 3 | How close in time a photo must be to guess a location |
+| `folders` | `Places`, `No location`, `Screenshots`, `Unknown place` | Names of the top-level folders |
+| `album_names` | `{year} {city}` and so on | Album name templates. Fields: `{year}` `{city}` `{country}` |
+| `min_items_per_city` | `5` | Items a city needs in a year to get its own album |
+| `guess_within_hours` | `3` | How close in time a photo must be to a located one to guess its place |
+| `helper_albums` | `Uploaded`, `To delete` | Names of the helper albums |
+| `done_mark` | `✅` | What `audit` puts in front of a finished album |
+| `export_folder` | `~/Desktop/To upload` | Where `export` writes |
+| `data_folder` | `~/.photo-organizer` | Where the tool keeps its own files (preview, remembered albums, review choices) |
+| `review.seconds` | `30` | Photos further apart than this are never grouped |
+| `review.similar` | `16` | How alike pictures must look, out of 64. Higher groups more loosely |
+| `sheet_status` | `To do` | Status written next to new albums in the clipboard rows |
 
-## Undo
+For example, to name albums `Munich 2024` instead of `2024 Munich`, set `"album_names": {"city": "{city} {year}"}`.
 
-Delete the `Places`, `No location` and `Screenshots` folders in Photos. The
-photos stay in your library.
+Command-line options override the file for one run: `organise --min 10 --hours 1`, `review --seconds 60 --similar 20`.
+
+The folder structure is currently country → city → year. Making the levels configurable (for example by state, or by any tag Photos exposes) is on the list below.
+
+## Safety
+
+- Nothing is deleted or renamed without a clear yes from you, and deleting always goes through Photos' own confirmation.
+- Deleted photos stay in Recently Deleted for 30 days. They still count against your iCloud storage until you empty it.
+- With iCloud Photos on, a deletion on your Mac syncs to your other devices. That's what you want when you've already uploaded the originals, but check first.
+- `export` and `review` read your library and write nothing to it.
+- Everything runs locally. No photo, name or location is sent anywhere.
+
+## Limits
+
+- macOS only, and only the Apple Photos library. It relies on osxphotos, which reads Photos' database, so a major macOS update can break it until osxphotos catches up (`uv tool upgrade osxphotos`).
+- Similar-shot detection is a plain image fingerprint. It groups by how the picture looks, not by what's in it.
+- Parts that talk to Photos (reading, exporting, deleting, renaming) can't be tested automatically. They were tried by hand on macOS 27.
 
 ## Problems
 
 | What you see | What to try |
 |---|---|
-| `Operation not permitted`, or it can't read the library | Check Full Disk Access for Terminal, then reopen Terminal |
-| `No such file or directory` mentioning `osxphotos` | Do setup steps 2 and 3 |
+| `Operation not permitted`, or it can't read the library | Give Terminal Full Disk Access, then reopen Terminal |
+| `No such file or directory` mentioning `osxphotos` | Do install steps 2 and 3 |
 | An error after a macOS update | Run `uv tool upgrade osxphotos` |
-| "Apple could not verify" when double-clicking | This happens with downloaded ZIPs. Use `git clone` instead |
+| "Apple could not verify" when double-clicking | Happens with downloaded ZIPs. Use `git clone` instead |
+| `Photos did not give permission` | System Settings → Privacy & Security → Photos → allow Terminal |
 
-## For developers
+## Roadmap
 
-- `organize.py` holds the sorting rules and the Photos steps.
-- `export_album.py` exports an album's originals. `audit_album.py` compares the export folder with
-  what was exported and tidies Photos. `new_albums.py` works out the new-albums list. `marks.py` is
-  the finished-tick. Each export writes small hidden files into its folder (`.exported-files.json`,
-  `.exported-uuids.txt`, `.exported-album.json`, `.export-report.json`) that the audit reads.
-- `review_similar.py` finds similar shots (a tiny 9 x 9 picture made with the Mac's `sips`, a 64 bit fingerprint, grouped when taken close in time) and serves the review page on 127.0.0.1 only. Choices are saved in `review-state/`.
-- The `.command` files are the double-click entry points; each just starts the matching script.
-- `test_*.py` test the rules on made-up data: `python3 -m unittest`. The steps that talk to Photos
-  (export, deleting, renaming) cannot be tested that way and were checked by hand.
-- Last used with macOS 27.0.1 and osxphotos 0.78.3.
+- Configurable folder levels (country/city today; state, event or any tag next).
+- Other photo sources, such as an Android or Google Photos export.
+- A better "alike" check for burst shots, and a choice of how to rank them.
+
+## Development
+
+```sh
+python3 -m unittest discover -s tests -t .
+```
+
+The tests use made-up data and don't need Photos or osxphotos. CI runs them on Python 3.9, 3.11 and 3.13.
+
+```
+photo_organizer/
+  __main__.py    command line entry point
+  config.py      defaults and config.json
+  organize.py    sorting rules and the Photos steps
+  export.py      export one album's originals
+  audit.py       compare the exported folder, delete, tick
+  review.py      similar-shot grouping and the review page
+  new_albums.py  new albums as rows for a spreadsheet
+  marks.py       the finished tick
+commands/        double-clickable wrappers
+tests/
+```
+
+`export` writes small hidden files into the export folder (`.exported-files.json`, `.exported-uuids.txt`, `.exported-album.json`, `.export-report.json`). `audit` reads them to know what was exported. See [CONTRIBUTING.md](CONTRIBUTING.md) if you want to help.
+
+## Licence
+
+[MIT](LICENSE)

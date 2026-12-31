@@ -1,0 +1,24 @@
+{
+  "folders": {
+    "places": "Places",
+    "no_location": "No location",
+    "screenshots": "Screenshots",
+    "unknown_place": "Unknown place"
+  },
+  "album_names": {
+    "city": "{year} {city}",
+    "guess": "{year} Probably {city}",
+    "other": "{year} Other {country}",
+    "unknown_place": "{year} Unknown place",
+    "no_location": "{year} No location",
+    "screenshots": "{year} Screenshots"
+  },
+  "min_items_per_city": 5,
+  "guess_within_hours": 3,
+  "helper_albums": { "uploaded": "Uploaded", "to_delete": "To delete" },
+  "done_mark": "✅",
+  "export_folder": "~/Desktop/To upload",
+  "data_folder": "~/.photo-organizer",
+  "review": { "seconds": 30, "similar": 16 },
+  "sheet_status": "To do"
+}

@@ -1,8 +1,7 @@
 """Export one album's original photos and videos to a folder, ready to upload.
 
-If you keep an album called "Uploaded", photos in it are left out, so running this
-again only brings what is new. Without that album nothing is left out. Nothing in
-Photos is changed.
+Photos that are in your "Uploaded" album are left out, so exporting an album again
+only brings what is new. The album is optional. Nothing in Photos is changed.
 """
 
 import argparse
@@ -11,29 +10,30 @@ import pathlib
 import subprocess
 import sys
 
-from marks import strip_mark
+from photo_organizer import config
+from photo_organizer.marks import strip_mark
 
-UPLOADED_ALBUM = "Uploaded"  # optional; you can add photos to it yourself
-DEFAULT_ROOT = pathlib.Path.home() / "Desktop" / "To upload"
-# Written next to the exported files, so a later step knows exactly what was exported.
-UUIDS_FILE = ".exported-uuids.txt"
-# Which file name each exported photo should have, so a later audit can see what is missing.
-FILES_FILE = ".exported-files.json"
-ALBUM_FILE = ".exported-album.json"  # which album was exported, so the audit can find it again
-REPORT_FILE = ".export-report.json"
+CONFIG = config.load()
+UPLOADED_ALBUM = CONFIG["helper_albums"]["uploaded"]
+DEFAULT_ROOT = pathlib.Path(CONFIG["export_folder"]).expanduser()
+# Small files written beside the exported photos. The audit command reads them later.
+UUIDS_FILE = ".exported-uuids.txt"  # what was exported
+FILES_FILE = ".exported-files.json"  # the file name each photo was exported as
+ALBUM_FILE = ".exported-album.json"  # which album it came from
+REPORT_FILE = ".export-report.json"  # osxphotos' own report
 
 
 def label(album):
-    """"Places/Germany/Munich/2024 Munich": the folders and the album name."""
+    """The album's folders and name, such as "Places/Germany/Munich/2024 Munich"."""
     return "/".join(list(album.folder_names) + [album.title or ""])
 
 
 def find(labels, answer):
-    """The album labels an answer names: an exact path or name, else any that contain it."""
+    """The albums an answer names: an exact path or name, else any that contain it."""
     wanted = answer.strip().casefold()
     if not wanted:
         return []
-    plain = {name: strip_mark(name).casefold() for name in labels}  # a finished-tick does not matter
+    plain = {name: strip_mark(name).casefold() for name in labels}  # a finished tick does not matter
     exact = [name for name in labels if plain[name] == wanted]
     by_title = [name for name in labels if plain[name].rsplit("/", 1)[-1] == wanted]
     if exact:
@@ -44,18 +44,18 @@ def find(labels, answer):
 
 
 def not_yet_uploaded(uuids, uploaded):
-    """The photos still to upload, in the album's order."""
+    """The photos not yet uploaded, in the album's order."""
     return [uuid for uuid in uuids if uuid not in uploaded]
 
 
 def folder_name(name):
-    """A safe folder name from an album label: only its last part, no slashes."""
+    """A safe folder name from an album label: its last part, without slashes or colons."""
     last = strip_mark(name).rsplit("/", 1)[-1].strip() or "album"
     return last.replace(":", "-")
 
 
 def read_albums():
-    """Returns ({album label: [uuid]}, {uuid: original file name}, {album label: album uuid})."""
+    """Return ({album: [uuid]}, {uuid: original file name}, {album: album uuid})."""
     import osxphotos
     from osxphotos.utils import get_system_library_path
 
@@ -86,11 +86,11 @@ def export(uuids, destination, names, album=None):
     command = [
         str(tool), "export", str(destination),
         "--uuid-from-file", str(destination / UUIDS_FILE),
-        "--download-missing",  # originals that only live in iCloud are fetched first
-        "--skip-edited",  # the untouched original, not the edited version
-        "--skip-live",  # a Live Photo exports as its photo, not also as a short video
-        "--filename", "{original_name}",  # the camera's own file name, so an audit can match it
-        "--update",  # running it again does not repeat files already exported
+        "--download-missing",  # fetch originals that only live in iCloud
+        "--skip-edited",  # the original, not the edited version
+        "--skip-live",  # a Live Photo exports as its photo only
+        "--filename", "{original_name}",  # keep the camera's file name so the audit can match it
+        "--update",  # skip files already exported
         "--report", str(destination / REPORT_FILE),
     ]
     return subprocess.run(command).returncode

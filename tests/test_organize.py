@@ -3,7 +3,7 @@
 import unittest
 from datetime import datetime, timedelta
 
-from organize import Item, build_plan, pick
+from photo_organizer.organize import Item, build_plan, pick
 
 START = datetime(2024, 3, 10, 12, 0)
 

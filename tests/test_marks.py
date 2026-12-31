@@ -2,8 +2,8 @@
 
 import unittest
 
-from export_album import find, folder_name
-from marks import MARK, is_marked, marked, strip_mark
+from photo_organizer.export import find, folder_name
+from photo_organizer.marks import MARK, is_marked, marked, strip_mark
 
 
 class MarkTests(unittest.TestCase):

@@ -2,8 +2,8 @@
 
 import unittest
 
-from marks import marked
-from new_albums import as_rows, compare, parse_preview, tidy, with_plan
+from photo_organizer.marks import marked
+from photo_organizer.new_albums import as_rows, compare, parse_preview, tidy, with_plan
 
 PREVIEW = """NEW ALBUMS (name, number of items)
 

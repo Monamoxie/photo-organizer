@@ -1,6 +1,8 @@
 """The tick put in front of an album's name once you have finished with it."""
 
-MARK = "\u2705"  # a green tick, shown as an emoji
+from photo_organizer import config
+
+MARK = config.load()["done_mark"]
 
 
 def is_marked(name):
@@ -8,7 +10,10 @@ def is_marked(name):
 
 
 def strip_mark(label):
-    """"Places/Germany/\u2705 2025 Hamburg" -> "Places/Germany/2025 Hamburg". Only the album's own name is touched."""
+    """Remove the tick from the album's own name, leaving its folders alone.
+
+    "Places/Germany/\u2705 2025 Hamburg" -> "Places/Germany/2025 Hamburg"
+    """
     head, sep, tail = label.rpartition("/")
     tail = tail.strip()
     if tail.startswith(MARK):

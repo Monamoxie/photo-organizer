@@ -1,9 +1,9 @@
-"""Review similar shots from one album, one group at a time, side by side.
+"""Review similar shots from one album, a group at a time, side by side.
 
-It finds photos taken close together in time that also look alike, and shows each group on a
-page in your browser (served only on this Mac). The photo Photos scores highest is suggested to
-keep; the rest are suggested to drop. You click to change that, move to the next group, and press
-Finish. Only then does anything happen in Photos, and Photos asks you to confirm.
+Finds photos taken close together that also look alike and shows each group in your
+browser (served only on this Mac). The photo Photos scores highest is suggested to keep
+and the rest to drop. Click to change that, move through the groups, and press Finish.
+Only then does anything happen in Photos, and Photos asks you to confirm.
 
 Videos are left out. Nothing leaves your computer.
 """
@@ -21,10 +21,12 @@ import threading
 import webbrowser
 from datetime import timedelta
 
-HERE = pathlib.Path(__file__).resolve().parent
-STATE_DIR = HERE / "review-state"
-WINDOW_SECONDS = 30  # photos further apart in time than this are never the same moment
-MAX_DISTANCE = 16  # of 64 bits; higher groups more loosely
+from photo_organizer import config
+
+CONFIG = config.load()
+STATE_DIR = config.data_folder() / "review-state"
+WINDOW_SECONDS = CONFIG["review"]["seconds"]  # photos further apart than this are never grouped
+MAX_DISTANCE = CONFIG["review"]["similar"]  # out of 64 bits; higher groups more loosely
 
 
 # ---------- comparing pictures ----------
@@ -284,7 +286,7 @@ def read_photos(label_text):
     import osxphotos
     from osxphotos.utils import get_system_library_path
 
-    from export_album import find, label
+    from photo_organizer.export import find, label
 
     default = pathlib.Path.home() / "Pictures" / "Photos Library.photoslibrary"
     db = osxphotos.PhotosDB(dbfile=get_system_library_path() or str(default))
@@ -351,7 +353,7 @@ def main():
         return 0
     server.shutdown()
 
-    from audit_album import DELETE_ALBUM, add_to, ask, delete_from_photos, find_assets
+    from photo_organizer.audit import DELETE_ALBUM, add_to, ask, delete_from_photos, find_assets
 
     dropped = review.dropped()
     print()

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="Photo Organizer">
+  <rect width="160" height="160" rx="36" fill="#3B3F8F"/>
+  <g transform="rotate(-9 80 84)">
+    <rect x="34" y="34" width="84" height="68" rx="9" fill="#9BA0E8"/>
+  </g>
+  <rect x="42" y="46" width="84" height="68" rx="9" fill="#FFFFFF"/>
+  <circle cx="64" cy="66" r="8" fill="#F2B84B"/>
+  <path d="M42 106 L72 78 L90 94 L104 82 L126 104 V105 a9 9 0 0 1 -9 9 H51 a9 9 0 0 1 -9 -9 Z" fill="#5E63C7"/>
+  <circle cx="118" cy="116" r="19" fill="#2FA36B" stroke="#3B3F8F" stroke-width="5"/>
+  <path d="M109 116 l6 6 l11 -12" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

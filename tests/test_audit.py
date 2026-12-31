@@ -2,7 +2,7 @@
 
 import unittest
 
-from audit_album import audit, from_report, normal
+from photo_organizer.audit import audit, from_report, normal
 
 
 class NormalTests(unittest.TestCase):

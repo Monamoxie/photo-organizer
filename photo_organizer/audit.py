@@ -1,11 +1,11 @@
 """Compare an exported album folder with what was exported, then tidy up Photos.
 
-Run it after you have uploaded. Files still in the folder are what you kept (and
-uploaded). Files missing from the folder are what you decided not to keep.
+Run it after uploading. Files still in the folder are the ones you kept. Files missing
+from it are the ones you decided not to keep.
 
-- The ones you removed can be deleted from Photos, after you confirm in Photos itself.
-- If direct deletion is not allowed, they are put in an album called "To delete", so
-  you can open it in Photos, press Cmd+A and then Cmd+Delete.
+The removed photos can be deleted from Photos once you confirm in Photos itself. If
+deleting directly is not allowed, they go into a "To delete" album instead; open it,
+press Cmd+A, then Cmd+Delete.
 
 Nothing is deleted unless you answer yes. Photos keeps deleted items in Recently
 Deleted for 30 days.
@@ -18,24 +18,25 @@ import re
 import sys
 from collections import defaultdict
 
-from export_album import ALBUM_FILE, DEFAULT_ROOT, FILES_FILE, REPORT_FILE
-from marks import MARK, is_marked, marked
+from photo_organizer import config
+from photo_organizer.export import ALBUM_FILE, DEFAULT_ROOT, FILES_FILE, REPORT_FILE
+from photo_organizer.marks import MARK, is_marked, marked
 
-DELETE_ALBUM = "To delete"
+DELETE_ALBUM = config.load()["helper_albums"]["to_delete"]
 COPY_SUFFIX = re.compile(r" \(\d+\)(?=\.[^.]*$|$)")
 
 
 def normal(name):
-    """A file name as it is compared: lowercase, without a " (1)" copy marker."""
+    """A file name as compared: lowercase, without a " (1)" copy marker."""
     return COPY_SUFFIX.sub("", name or "").casefold()
 
 
 def audit(expected, files):
-    """Split exported photos into (kept, gone, unsure) lists of uuids.
+    """Split the exported photos into (kept, gone, unsure) lists of uuids.
 
-    expected: {uuid: file name it was exported as}; files: names now in the folder.
-    Two photos with the same file name are told apart only when all or none are left;
-    when some are left they are "unsure" and the audit leaves them alone.
+    expected is {uuid: file name it was exported as}; files are the names now in the folder.
+    Photos that share a file name can only be told apart when all or none of them are left.
+    If only some are left they are "unsure" and are not touched.
     """
     present = defaultdict(int)
     for name in files:
@@ -56,7 +57,7 @@ def audit(expected, files):
 
 
 def from_report(report):
-    """{uuid: exported file name} from the export report, for what actually exported."""
+    """{uuid: file name} for what the export report says was exported."""
     out = {}
     for row in report:
         if row.get("uuid") and row.get("filename") and not row.get("error") and (row.get("exported") or row.get("skipped")):
@@ -65,7 +66,7 @@ def from_report(report):
 
 
 def read_expected(folder):
-    """What was exported into a folder: from the export report, else the saved file list."""
+    """What was exported into a folder, from the export report or else the saved file list."""
     report = folder / REPORT_FILE
     if report.is_file():
         found = from_report(json.loads(report.read_text(encoding="utf-8")))
@@ -88,7 +89,7 @@ def ask(question):
 def add_to(album_name, uuids):
     import photoscript
 
-    from organize import add_to_album
+    from photo_organizer.organize import add_to_album
 
     library = photoscript.PhotosLibrary()
     album = library.album(album_name, top_level=True) or library.create_album(album_name)
@@ -96,9 +97,11 @@ def add_to(album_name, uuids):
 
 
 def find_assets(uuids):
-    """The photos in `uuids` that still exist in Photos: ({uuid: asset}, problem). A photo already
-    deleted (including one sitting in Recently Deleted) is not found. `problem` is a message when
-    Photos would not let us look, and then nothing is known."""
+    """Look up which of these photos still exist in Photos.
+
+    Returns ({uuid: asset}, problem). Photos already deleted, including ones in Recently
+    Deleted, are not found. problem is a message if Photos would not let us look.
+    """
     import threading
 
     import Photos
@@ -127,8 +130,8 @@ def find_assets(uuids):
 
 
 def delete_from_photos(uuids):
-    """Delete photos from the Photos library. Photos shows its own confirmation first, and the
-    photos stay in Recently Deleted for 30 days. Returns an error message, or None on success."""
+    """Delete photos from the library. Photos asks for confirmation first, and keeps them in
+    Recently Deleted for 30 days. Returns an error message, or None on success."""
     import Photos
 
     assets, problem = find_assets(uuids)
@@ -145,12 +148,12 @@ def delete_from_photos(uuids):
             return f"Nothing was deleted ({error})."
         print(f"Deleted {len(chosen)} photos. They stay in Recently Deleted for 30 days.")
         return None
-    except Exception as e:  # any failure falls back to the album
+    except Exception as e:  # the caller falls back to the album
         return f"Could not delete directly ({e})."
 
 
 def mark_done(folder):
-    """Put a tick in front of the album's name in Photos. Returns a message."""
+    """Put a tick in front of the album's name in Photos and return a message."""
     import photoscript
 
     library = photoscript.PhotosLibrary()
@@ -160,7 +163,7 @@ def mark_done(folder):
     try:
         if info.get("uuid"):
             album = library.album(uuid=info["uuid"])
-        if album is None:  # an older export: look it up by name
+        if album is None:  # an older export: find it by name
             wanted = (info.get("label") or folder.name).rsplit("/", 1)[-1]
             matches = [a for a in library.albums() if a.name.strip() in (wanted, MARK + " " + wanted)]
             album = matches[0] if len(matches) == 1 else None
@@ -230,7 +233,7 @@ def main():
     if gone:
         present, problem = find_assets(gone)
         if problem:
-            print(problem)  # cannot tell, so treat them all as still there
+            print(problem)  # cannot tell, so assume they are all still there
         else:
             already = [u for u in gone if u not in present]
             if already:

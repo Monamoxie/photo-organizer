@@ -10,7 +10,7 @@ import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from review_similar import Review, build_groups, dhash, hamming, pick_best, read_bmp_gray, serve
+from photo_organizer.review import Review, build_groups, dhash, hamming, pick_best, read_bmp_gray, serve
 
 START = datetime(2026, 3, 14, 12, 0, 0)
 
@@ -117,6 +117,7 @@ class ServerTests(unittest.TestCase):
 
     def tearDown(self):
         self.server.shutdown()
+        self.server.server_close()
         self.tmp.cleanup()
 
     def get(self, path):

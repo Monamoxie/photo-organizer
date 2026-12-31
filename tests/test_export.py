@@ -2,7 +2,7 @@
 
 import unittest
 
-from export_album import find, folder_name, not_yet_uploaded
+from photo_organizer.export import find, folder_name, not_yet_uploaded
 
 LABELS = [
     "Dundee",
