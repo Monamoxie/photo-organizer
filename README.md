@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/Monamoxie/photo-organizer/actions/workflows/tests.yml"><img src="https://github.com/Monamoxie/photo-organizer/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
   <img src="https://img.shields.io/badge/platform-macOS-lightgrey" alt="macOS">
-  <img src="https://img.shields.io/badge/python-3.9%2B-blue" alt="Python 3.9+">
+  <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-green" alt="MIT licence"></a>
 </p>
 
@@ -209,7 +209,7 @@ If a photo has no value at a level (say, no state), it goes into an "Other" albu
 python3 -m unittest discover -s tests -t .
 ```
 
-The tests use made-up data and don't need Photos or osxphotos. CI runs them on Python 3.9, 3.11 and 3.13.
+The tests use made-up data and don't need Photos or osxphotos. CI runs them on Python 3.10, 3.12 and 3.13.
 
 ```
 photo_organizer/
