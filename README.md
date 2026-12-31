@@ -126,6 +126,21 @@ from its folder the photos you decided not to keep.
 Nothing is deleted unless you answer yes and confirm in Photos. If the folder is empty it does nothing,
 because that looks the same as deleting every photo.
 
+## Review similar shots
+
+Double-click **Review Similar.command**, type an album's name, and wait a few minutes while it reads the album.
+
+It looks for photos taken within two minutes of each other that also look alike, and opens a page in your browser showing one group at a time, side by side. The shot Photos scores highest is marked "suggested" and set to keep; the others are set to drop. Click a photo to flip it between keep (green) and drop (red). Arrow keys move between groups, number keys flip a photo, K keeps the whole group.
+
+Nothing happens in Photos until you press **Finish**. Then it offers to delete the dropped photos (Photos asks you to confirm), or to gather them in an album called "To delete" instead. Your choices are saved as you go, so you can stop and carry on later.
+
+Good to know:
+- Videos are left out.
+- It cannot tell a better smile from a worse one. It suggests, you decide.
+- The page runs only on your Mac and closes when you finish. No photo leaves your computer.
+- Options: `--seconds 120` (how far apart in time) and `--similar 16` (how alike; higher groups more loosely).
+- Try it on one small album first.
+
 ## Run it again later
 
 Just double-click the same file. Anything already in `Places`, `No location` or
@@ -176,7 +191,8 @@ photos stay in your library.
   what was exported and tidies Photos. `new_albums.py` works out the new-albums list. `marks.py` is
   the finished-tick. Each export writes small hidden files into its folder (`.exported-files.json`,
   `.exported-uuids.txt`, `.exported-album.json`, `.export-report.json`) that the audit reads.
-- The three `.command` files are the double-click entry points; each just starts the matching script.
+- `review_similar.py` finds similar shots (a tiny 9 x 9 picture made with the Mac's `sips`, a 64 bit fingerprint, grouped when taken close in time) and serves the review page on 127.0.0.1 only. Choices are saved in `review-state/`.
+- The `.command` files are the double-click entry points; each just starts the matching script.
 - `test_*.py` test the rules on made-up data: `python3 -m unittest`. The steps that talk to Photos
   (export, deleting, renaming) cannot be tested that way and were checked by hand.
 - Last used with macOS 27.0.1 and osxphotos 0.78.3.
