@@ -19,11 +19,14 @@ DEFAULTS = {
         "screenshots": "Screenshots",
         "unknown_place": "Unknown place",
     },
-    # Album names. Fields: {year} {city} {country}.
+    # Folder levels under the places folder, broadest first. 2 to 4 of: country, state, county, city.
+    "levels": ["country", "city"],
+    # Album names. Fields: {year}, one field per level (for example {country}, {city}), and for
+    # "other" also {parent}, the name of the folder the album sits in.
     "album_names": {
-        "city": "{year} {city}",
+        "place": "{year} {city}",
         "guess": "{year} Probably {city}",
-        "other": "{year} Other {country}",
+        "other": "{year} Other {parent}",
         "unknown_place": "{year} Unknown place",
         "no_location": "{year} No location",
         "screenshots": "{year} Screenshots",
@@ -35,7 +38,7 @@ DEFAULTS = {
     "done_mark": "\u2705",
     "export_folder": "~/Desktop/To upload",
     # Where the preview, remembered albums and review choices are kept.
-    "data_folder": "~/.photo-organizer",
+    "data_folder": "data",
     "review": {"seconds": 30, "similar": 16},
     # Status written next to new albums in the rows copied for a spreadsheet.
     "sheet_status": "To do",
@@ -57,17 +60,51 @@ def config_path():
     return pathlib.Path(env).expanduser() if env else PROJECT / "config.json"
 
 
+# Allowed folder levels, broadest first. A level must come after every broader one.
+LEVELS = ["country", "state", "county", "city"]
+MIN_LEVELS, MAX_LEVELS = 2, 4
+
+
+def check(cfg):
+    """Stop with a plain message if the settings do not make sense."""
+    levels = cfg["levels"]
+    if not isinstance(levels, list) or not MIN_LEVELS <= len(levels) <= MAX_LEVELS:
+        raise SystemExit(f"config: levels needs {MIN_LEVELS} to {MAX_LEVELS} entries, from {', '.join(LEVELS)}.")
+    unknown = [level for level in levels if level not in LEVELS]
+    if unknown:
+        raise SystemExit(f"config: unknown level {unknown[0]!r}. Use: {', '.join(LEVELS)}.")
+    if len(set(levels)) != len(levels):
+        raise SystemExit("config: a level can only be used once.")
+    ranks = [LEVELS.index(level) for level in levels]
+    if ranks != sorted(ranks):
+        raise SystemExit(
+            f"config: levels must go from broad to narrow ({' > '.join(LEVELS)}), "
+            f"but got {' > '.join(levels)}."
+        )
+    fields = {level: "x" for level in levels}
+    for key, template in cfg["album_names"].items():
+        extra = {"parent": "x"} if key == "other" else {}
+        try:
+            template.format(year=2000, **fields, **extra)
+        except (KeyError, IndexError, ValueError) as error:
+            available = ", ".join("{" + name + "}" for name in ["year", *levels, *extra])
+            raise SystemExit(f"config: album_names.{key} is not usable ({error!r}). Available: {available}.")
+    return cfg
+
+
 def load():
     path = config_path()
-    if not path.is_file():
-        return copy.deepcopy(DEFAULTS)
-    try:
-        return merge(DEFAULTS, json.loads(path.read_text(encoding="utf-8")))
-    except ValueError as error:
-        raise SystemExit(f"{path} is not valid JSON: {error}")
+    cfg = copy.deepcopy(DEFAULTS)
+    if path.is_file():
+        try:
+            cfg = merge(DEFAULTS, json.loads(path.read_text(encoding="utf-8")))
+        except ValueError as error:
+            raise SystemExit(f"{path} is not valid JSON: {error}")
+    return check(cfg)
 
 
 def data_folder():
-    """Where this tool keeps its own files. Created by whoever writes into it."""
+    """Where this tool keeps its own files (inside the project unless set otherwise)."""
     env = os.environ.get("PHOTO_ORGANIZER_DATA")
-    return pathlib.Path(env or load()["data_folder"]).expanduser()
+    folder = pathlib.Path(env or load()["data_folder"]).expanduser()
+    return folder if folder.is_absolute() else PROJECT / folder

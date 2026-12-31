@@ -151,22 +151,27 @@ Copy `config.example.json` to `config.json` and change what you like. Anything y
 | Setting | Default | Meaning |
 |---|---|---|
 | `folders` | `Places`, `No location`, `Screenshots`, `Unknown place` | Names of the top-level folders |
-| `album_names` | `{year} {city}` and so on | Album name templates. Fields: `{year}` `{city}` `{country}` |
+| `levels` | `["country", "city"]` | Folder levels under `Places`, broadest first. 2 to 4 of `country`, `state`, `county`, `city` |
+| `album_names` | `{year} {city}` and so on | Album name templates. Fields: `{year}`, one per level (such as `{country}`), and `{parent}` for the "other" album |
 | `min_items_per_city` | `5` | Items a city needs in a year to get its own album |
 | `guess_within_hours` | `3` | How close in time a photo must be to a located one to guess its place |
 | `helper_albums` | `Uploaded`, `To delete` | Names of the helper albums |
 | `done_mark` | `✅` | What `audit` puts in front of a finished album |
 | `export_folder` | `~/Desktop/To upload` | Where `export` writes |
-| `data_folder` | `~/.photo-organizer` | Where the tool keeps its own files (preview, remembered albums, review choices) |
+| `data_folder` | `data` | Where the tool keeps its own files (preview, remembered albums, review choices). Inside the project and ignored by git |
 | `review.seconds` | `30` | Photos further apart than this are never grouped |
 | `review.similar` | `16` | How alike pictures must look, out of 64. Higher groups more loosely |
 | `sheet_status` | `To do` | Status written next to new albums in the clipboard rows |
 
-For example, to name albums `Munich 2024` instead of `2024 Munich`, set `"album_names": {"city": "{city} {year}"}`.
+For example, to name albums `Munich 2024` instead of `2024 Munich`, set `"album_names": {"place": "{city} {year}"}`.
 
 Command-line options override the file for one run: `organise --min 10 --hours 1`, `review --seconds 60 --similar 20`.
 
-The folder structure is currently country → city → year. Making the levels configurable (for example by state, or by any tag Photos exposes) is on the list below.
+### Choosing the folder levels
+
+`levels` decides how deep the folders go. With `["country", "state", "city"]` you get `Places/Germany/Bavaria/Munich/2024 Munich`. The order must run from broad to narrow (country, state, county, city), and you can use two to four levels. The tool refuses to start, with a message saying why, if the order is wrong (`["city", "country"]`), a level is repeated or unknown, or an album name template uses a field that isn't one of your levels.
+
+If a photo has no value at a level (say, no state), it goes into an "Other" album in the deepest folder it does have. A city with fewer than `min_items_per_city` photos in a year does the same.
 
 ## Safety
 
@@ -194,7 +199,7 @@ The folder structure is currently country → city → year. Making the levels c
 
 ## Roadmap
 
-- Configurable folder levels (country/city today; state, event or any tag next).
+- More folder levels, such as event or any tag Photos exposes (country, state, county and city work today).
 - Other photo sources, such as an Android or Google Photos export.
 - A better "alike" check for burst shots, and a choice of how to rank them.
 

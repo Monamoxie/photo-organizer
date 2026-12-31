@@ -34,6 +34,12 @@ class Item:
     city: Optional[str] = None
     screenshot: bool = False
     placed: bool = False  # already in an album under one of the folders this tool manages
+    state: Optional[str] = None
+    county: Optional[str] = None
+
+    def values(self, levels):
+        """The place name at each level, broadest first. A missing one is None."""
+        return [getattr(self, level) for level in levels]
 
 
 def clean(name):
@@ -41,7 +47,7 @@ def clean(name):
     return name.replace("/", "-").strip() if name else None
 
 
-def nearest_place(item, located, times, window):
+def nearest_place(item, located, times, window, levels):
     """Place of the closest located photo, if the neighbours either side agree."""
     now = item.date.timestamp()
     i = bisect.bisect_left(times, now)
@@ -50,7 +56,7 @@ def nearest_place(item, located, times, window):
         for j in (i - 1, i)
         if 0 <= j < len(times) and abs(times[j] - now) <= window
     ]
-    if not near or len({(n.country, n.city) for _, n in near}) > 1:
+    if not near or len({tuple(n.values(levels)) for _, n in near}) > 1:
         return None
     return min(near, key=lambda pair: pair[0])[1]
 
@@ -58,35 +64,39 @@ def nearest_place(item, located, times, window):
 def build_plan(items, min_size=None, hours=None, cfg=None):
     """Return {(folder path, album name): [uuid]} for photos not yet placed."""
     cfg = cfg or CONFIG
+    levels = cfg["levels"]
     names = cfg["album_names"]
     min_size = cfg["min_items_per_city"] if min_size is None else min_size
     hours = cfg["guess_within_hours"] if hours is None else hours
 
-    located = sorted(
-        (i for i in items if i.has_location and i.country and not i.screenshot),
-        key=lambda i: i.date.timestamp(),
-    )
+    def known(item):
+        return item.has_location and item.values(levels)[0] and not item.screenshot
+
+    located = sorted((i for i in items if known(i)), key=lambda i: i.date.timestamp())
     times = [i.date.timestamp() for i in located]
 
     guesses = {}
     for item in items:
         if not item.has_location and not item.screenshot:
-            match = nearest_place(item, located, times, hours * 3600)
+            match = nearest_place(item, located, times, hours * 3600, levels)
             if match:
                 guesses[item.uuid] = match
 
     # Counts include photos already placed, so album names stay the same on a second run.
-    sizes = Counter((i.country, i.city, i.date.year) for i in located)
+    sizes = Counter((tuple(i.values(levels)), i.date.year) for i in located)
     guess_sizes = Counter(
-        (guesses[i.uuid].country, guesses[i.uuid].city, i.date.year)
-        for i in items
-        if i.uuid in guesses
+        (tuple(guesses[i.uuid].values(levels)), i.date.year) for i in items if i.uuid in guesses
     )
 
-    def place_album(country, city, year, counts, kind):
-        if city and counts[(country, city, year)] >= min_size:
-            return (PLACES, country, city), names[kind].format(year=year, city=city, country=country)
-        return (PLACES, country), names["other"].format(year=year, city=city or "", country=country)
+    def place_album(values, year, counts, kind):
+        fields = {level: "" for level in levels}
+        if all(values) and counts[(tuple(values), year)] >= min_size:
+            fields.update(zip(levels, values))
+            return (PLACES, *values), names[kind].format(year=year, **fields)
+        # Too few photos, or the narrowest levels are unknown: file under the deepest known folder.
+        parent = values[:-1] if all(values) else values[: values.index(None)]
+        fields.update(zip(levels, parent))
+        return (PLACES, *parent), names["other"].format(year=year, parent=parent[-1], **fields)
 
     plan = defaultdict(list)
     for item in sorted(items, key=lambda i: i.date.timestamp()):
@@ -96,13 +106,13 @@ def build_plan(items, min_size=None, hours=None, cfg=None):
         if item.screenshot:
             key = ((SCREENSHOTS,), names["screenshots"].format(year=year))
         elif item.has_location:
-            if item.country:
-                key = place_album(item.country, item.city, year, sizes, "city")
+            if item.values(levels)[0]:
+                key = place_album(item.values(levels), year, sizes, "place")
             else:
                 key = ((PLACES, UNKNOWN), names["unknown_place"].format(year=year))
         elif item.uuid in guesses:
             guess = guesses[item.uuid]
-            key = place_album(guess.country, guess.city, year, guess_sizes, "guess")
+            key = place_album(guess.values(levels), year, guess_sizes, "guess")
         else:
             key = ((NO_LOCATION,), names["no_location"].format(year=year))
         plan[key].append(item.uuid)
@@ -142,6 +152,8 @@ def read_library():
         if item.has_location and place:
             address = place.address
             item.country = clean(address.country)
+            item.state = clean(address.state_province)
+            item.county = clean(address.sub_administrative_area)
             item.city = clean(address.city or address.sub_administrative_area)
         items.append(item)
     return items, existing

@@ -5,10 +5,11 @@
     "screenshots": "Screenshots",
     "unknown_place": "Unknown place"
   },
+  "levels": ["country", "city"],
   "album_names": {
-    "city": "{year} {city}",
+    "place": "{year} {city}",
     "guess": "{year} Probably {city}",
-    "other": "{year} Other {country}",
+    "other": "{year} Other {parent}",
     "unknown_place": "{year} Unknown place",
     "no_location": "{year} No location",
     "screenshots": "{year} Screenshots"
@@ -18,7 +19,7 @@
   "helper_albums": { "uploaded": "Uploaded", "to_delete": "To delete" },
   "done_mark": "✅",
   "export_folder": "~/Desktop/To upload",
-  "data_folder": "~/.photo-organizer",
+  "data_folder": "data",
   "review": { "seconds": 30, "similar": 16 },
   "sheet_status": "To do"
 }

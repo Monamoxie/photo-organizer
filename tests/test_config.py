@@ -50,9 +50,52 @@ class MergeTests(unittest.TestCase):
 
 class AlbumNameTests(unittest.TestCase):
     def test_album_names_follow_the_templates(self):
-        cfg = config.merge(CONFIG, {"album_names": {"city": "{city} {year}"}, "min_items_per_city": 1})
+        cfg = config.merge(CONFIG, {"album_names": {"place": "{city} {year}"}, "min_items_per_city": 1})
         item = Item("a", datetime(2025, 5, 1), True, "Germany", "Munich")
         self.assertEqual(list(build_plan([item], cfg=cfg)), [(("Places", "Germany", "Munich"), "Munich 2025")])
+
+    def test_three_levels_make_a_three_deep_folder(self):
+        cfg = config.merge(CONFIG, {"levels": ["country", "state", "city"], "min_items_per_city": 1})
+        item = Item("a", datetime(2025, 5, 1), True, "Germany", "Munich", state="Bavaria")
+        self.assertEqual(list(build_plan([item], cfg=cfg)), [(("Places", "Germany", "Bavaria", "Munich"), "2025 Munich")])
+
+    def test_a_small_city_goes_to_other_in_its_parent_folder(self):
+        cfg = config.merge(CONFIG, {"levels": ["country", "state", "city"], "min_items_per_city": 5})
+        item = Item("a", datetime(2025, 5, 1), True, "Germany", "Munich", state="Bavaria")
+        self.assertEqual(list(build_plan([item], cfg=cfg)), [(("Places", "Germany", "Bavaria"), "2025 Other Bavaria")])
+
+    def test_a_missing_state_falls_back_to_the_country(self):
+        cfg = config.merge(CONFIG, {"levels": ["country", "state", "city"], "min_items_per_city": 1})
+        item = Item("a", datetime(2025, 5, 1), True, "Germany", "Munich")
+        self.assertEqual(list(build_plan([item], cfg=cfg)), [(("Places", "Germany"), "2025 Other Germany")])
+
+
+class LevelRuleTests(unittest.TestCase):
+    def check(self, **change):
+        return config.check(config.merge(config.DEFAULTS, change))
+
+    def test_broad_to_narrow_is_accepted(self):
+        for levels in (["country", "city"], ["country", "state", "city"], ["country", "state", "county", "city"], ["state", "city"]):
+            self.check(levels=levels)
+
+    def test_narrow_before_broad_is_refused(self):
+        with self.assertRaises(SystemExit) as caught:
+            self.check(levels=["city", "country"])
+        self.assertIn("broad to narrow", str(caught.exception))
+
+    def test_too_few_too_many_unknown_and_repeated_levels_are_refused(self):
+        for levels in (["country"], ["country", "state", "county", "city", "street"], ["country", "planet"], ["country", "country"]):
+            with self.assertRaises(SystemExit):
+                self.check(levels=levels)
+
+    def test_a_template_using_a_missing_field_is_refused(self):
+        with self.assertRaises(SystemExit) as caught:
+            self.check(album_names={"place": "{year} {town}"})
+        self.assertIn("album_names.place", str(caught.exception))
+
+    def test_a_template_may_use_only_the_chosen_levels(self):
+        with self.assertRaises(SystemExit):
+            self.check(levels=["country", "city"], album_names={"place": "{year} {state}"})
 
 
 class CliTests(unittest.TestCase):
