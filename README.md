@@ -130,7 +130,7 @@ because that looks the same as deleting every photo.
 
 Double-click **Review Similar.command**, type an album's name, and wait a few minutes while it reads the album.
 
-It looks for photos taken within two minutes of each other that also look alike, and opens a page in your browser showing one group at a time, side by side. The shot Photos scores highest is marked "suggested" and set to keep; the others are set to drop. Click a photo to flip it between keep (green) and drop (red). Arrow keys move between groups, number keys flip a photo, K keeps the whole group.
+It looks for photos taken within 30 seconds of each other that also look alike, and opens a page in your browser showing one group at a time, side by side. The shot Photos scores highest is marked "suggested" and set to keep; the others are set to drop. Click a photo to flip it between keep (green) and drop (red). Arrow keys move between groups, number keys flip a photo, K keeps the whole group.
 
 Nothing happens in Photos until you press **Finish**. Then it offers to delete the dropped photos (Photos asks you to confirm), or to gather them in an album called "To delete" instead. Your choices are saved as you go, so you can stop and carry on later.
 
@@ -138,7 +138,7 @@ Good to know:
 - Videos are left out.
 - It cannot tell a better smile from a worse one. It suggests, you decide.
 - The page runs only on your Mac and closes when you finish. No photo leaves your computer.
-- Options: `--seconds 120` (how far apart in time) and `--similar 16` (how alike; higher groups more loosely).
+- Options: `--seconds 30` (how far apart in time) and `--similar 16` (how alike; higher groups more loosely).
 - Try it on one small album first.
 
 ## Run it again later

@@ -23,7 +23,7 @@ from datetime import timedelta
 
 HERE = pathlib.Path(__file__).resolve().parent
 STATE_DIR = HERE / "review-state"
-WINDOW_SECONDS = 120  # photos further apart in time than this are never the same moment
+WINDOW_SECONDS = 30  # photos further apart in time than this are never the same moment
 MAX_DISTANCE = 16  # of 64 bits; higher groups more loosely
 
 
