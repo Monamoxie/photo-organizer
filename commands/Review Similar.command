@@ -1,7 +1,9 @@
 #!/bin/sh
-# Double-click to run. Picks the best shot from groups of similar photos.
+# Double-click to run.
 cd "$(dirname "$0")/.." || exit 1
-"${PHOTO_ORGANIZER_PYTHON:-$HOME/.local/share/uv/tools/osxphotos/bin/python}" -B -m photo_organizer review
+PY="${PHOTO_ORGANIZER_PYTHON:-$HOME/.local/share/uv/tools/osxphotos/bin/python}"
+[ -x "$PY" ] || PY=python3
+"$PY" -B -m photo_organizer review
 echo
 printf 'Press Return to close. '
 read -r _

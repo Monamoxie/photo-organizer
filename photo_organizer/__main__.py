@@ -3,11 +3,15 @@
 import importlib
 import sys
 
+from photo_organizer import preflight
+
 COMMANDS = {
     "organise": ("organize", "Sort photos into folders and albums by place and year."),
     "export": ("export", "Copy one album's original files to a folder, ready to upload."),
     "audit": ("audit", "After uploading, delete from Photos what you chose not to keep."),
     "review": ("review", "Pick the best shot from groups of similar photos in an album."),
+    "doctor": ("preflight", "Check that everything the tool needs is installed."),
+    "setup": ("preflight", "Install what is missing (asks before each step)."),
 }
 
 
@@ -28,8 +32,15 @@ def main(argv=None):
     if command not in COMMANDS:
         print(f"Unknown command: {command}\n\n{usage()}", file=sys.stderr)
         return 2
+    if command in preflight.NEEDS_PHOTOS and not {"-h", "--help"} & set(rest):
+        message = preflight.problems(command)
+        if message:
+            print(message, file=sys.stderr)
+            return 1
     module = importlib.import_module(f"photo_organizer.{COMMANDS[command][0]}")
     sys.argv = [f"photo_organizer {command}"] + rest
+    if command in ("doctor", "setup"):
+        return getattr(module, command)()
     return module.main() or 0
 
 

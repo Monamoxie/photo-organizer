@@ -5,7 +5,7 @@
 <h1 align="center">Photo Organizer</h1>
 
 <p align="center">
-  Sort a big Apple Photos library into albums by place and year, pick the best of your near-duplicate shots, and move finished albums out of iCloud without losing track.
+  Sorts your large Apple Photos library into albums by place and year. It can suggest the best of your near-similar shots, helps you highlight the bad shots, helps you delete them, if approved, and can audit your albums without losing track.
 </p>
 
 <p align="center">
@@ -111,29 +111,44 @@ Run it after you've uploaded an exported album and deleted from the exported fol
 
 If the folder has no kept files left, it does nothing, because that looks the same as deleting every photo.
 
+## What it needs
+
+This only works on a Mac, with the Photos app and a Photos library on that Mac. It also needs these installed:
+
+| Needed | What for | How you get it |
+|---|---|---|
+| [osxphotos](https://github.com/RhetTbull/osxphotos) | Reads your library and exports originals. Everything depends on it | `setup` installs it |
+| [uv](https://docs.astral.sh/uv/) | Installs osxphotos and the Python it runs on | `setup` installs it |
+| Full Disk Access for Terminal | Lets Terminal read the Photos library | You switch it on; `setup` opens the page |
+| `sips` | Makes the tiny pictures `review` compares | Built into macOS |
+
+osxphotos brings its own helpers, `photoscript` and Apple's Photos framework bindings, so you don't install those yourself. You never run osxphotos directly. The commands call it for you.
+
+Run from a plain Python without these, the tool does not start. It tells you what is missing and how to fix it.
+
 ## Install
 
-You need a Mac with the Photos app and [uv](https://docs.astral.sh/uv/).
+```sh
+git clone https://github.com/Monamoxie/photo-organizer.git
+cd photo-organizer
+python3 -m photo_organizer setup
+```
 
-1. In Photos, open **Settings → iCloud** and make sure iCloud Photos has finished syncing. "Optimise Mac Storage" is fine.
-2. Install uv and [osxphotos](https://github.com/RhetTbull/osxphotos), which this project uses to read the library:
+You can also double-click `commands/Setup.command`.
 
-   ```sh
-   curl -LsSf https://astral.sh/uv/install.sh | sh
-   uv tool install --python 3.13 osxphotos
-   ```
+`setup` installs uv and osxphotos if they are missing, asking before each step, then opens the Full Disk Access page and checks the result. The one thing it can't do for you is switch Terminal on there. Before you start, open Photos, go to **Settings → iCloud**, and let iCloud Photos finish syncing. "Optimise Mac Storage" is fine.
 
-3. In **System Settings → Privacy & Security → Full Disk Access**, turn on **Terminal**, then quit and reopen it.
-4. Get the code:
+To check at any time that everything is in place:
 
-   ```sh
-   git clone https://github.com/Monamoxie/photo-organizer.git
-   cd photo-organizer
-   ```
+```sh
+python3 -m photo_organizer doctor
+```
+
+If you'd rather install by hand: `curl -LsSf https://astral.sh/uv/install.sh | sh`, then `uv tool install --python 3.13 osxphotos`, then turn on Full Disk Access for Terminal.
 
 ## Run it
 
-Either double-click a file in the `commands/` folder, or run from Terminal using the Python that osxphotos installed:
+Either double-click a file in the `commands/` folder, or run from Terminal. Use the Python that osxphotos installed, because that is the one that has what the tool needs:
 
 ```sh
 ~/.local/share/uv/tools/osxphotos/bin/python -m photo_organizer --help
@@ -191,8 +206,8 @@ If a photo has no value at a level (say, no state), it goes into an "Other" albu
 
 | What you see | What to try |
 |---|---|
+| `This command cannot run yet. Missing: ...` | Do what it says, or run `python3 -m photo_organizer setup` |
 | `Operation not permitted`, or it can't read the library | Give Terminal Full Disk Access, then reopen Terminal |
-| `No such file or directory` mentioning `osxphotos` | Do install steps 2 and 3 |
 | An error after a macOS update | Run `uv tool upgrade osxphotos` |
 | "Apple could not verify" when double-clicking | Happens with downloaded ZIPs. Use `git clone` instead |
 | `Photos did not give permission` | System Settings → Privacy & Security → Photos → allow Terminal |
@@ -219,6 +234,7 @@ photo_organizer/
   export.py      export one album's originals
   audit.py       compare the exported folder, delete, tick
   review.py      similar-shot grouping and the review page
+  preflight.py   requirement checks, doctor and setup
   new_albums.py  new albums as rows for a spreadsheet
   marks.py       the finished tick
 commands/        double-clickable wrappers
