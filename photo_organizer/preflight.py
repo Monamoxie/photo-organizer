@@ -74,6 +74,15 @@ def wrong_python_hint():
     return SETUP_HINT
 
 
+def other_python():
+    """The osxphotos Python, if this is a different one and it is installed."""
+    if os.environ.get("PHOTO_ORGANIZER_REEXEC"):
+        return None
+    if TOOL_PYTHON.exists() and pathlib.Path(sys.executable).resolve() != TOOL_PYTHON.resolve():
+        return TOOL_PYTHON
+    return None
+
+
 def requirements(command):
     hint = wrong_python_hint()
     needs = [
@@ -87,9 +96,10 @@ def requirements(command):
             "Open the Photos app once so it creates a library, or point to yours with the Photos app's System Photo Library setting.",
         ),
         Requirement(
-            "Terminal can read the library (Full Disk Access)",
+            "The app you run this in can read the library (Full Disk Access)",
             library_readable,
-            "System Settings > Privacy & Security > Full Disk Access: turn on Terminal, then quit and reopen it.",
+            "System Settings > Privacy & Security > Full Disk Access: turn on the app you are typing in "
+            "(Terminal, iTerm, VS Code...), then quit and reopen it.",
         ),
     ]
     if command == "review":

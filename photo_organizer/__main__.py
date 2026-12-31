@@ -1,6 +1,7 @@
 """Command line entry point: python -m photo_organizer <command>."""
 
 import importlib
+import os
 import sys
 
 from photo_organizer import preflight
@@ -32,6 +33,11 @@ def main(argv=None):
     if command not in COMMANDS:
         print(f"Unknown command: {command}\n\n{usage()}", file=sys.stderr)
         return 2
+    if command != "setup" and not preflight.has_module("osxphotos"):
+        python = preflight.other_python()
+        if python:  # osxphotos is installed for another Python: use that one
+            os.environ["PHOTO_ORGANIZER_REEXEC"] = "1"
+            os.execv(str(python), [str(python), "-B", "-m", "photo_organizer", *argv])
     if command in preflight.NEEDS_PHOTOS and not {"-h", "--help"} & set(rest):
         message = preflight.problems(command)
         if message:

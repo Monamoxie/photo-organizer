@@ -61,6 +61,11 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(preflight.setup_steps(True, True), [])
 
 
+class HandOverTests(unittest.TestCase):
+    def test_no_hand_over_once_already_handed_over(self):
+        self.assertIsNone(preflight.other_python())  # tests set PHOTO_ORGANIZER_REEXEC
+
+
 class CommandGateTests(unittest.TestCase):
     def test_a_photos_command_refuses_to_start_when_something_is_missing(self):
         with mock.patch.object(preflight, "problems", return_value="missing stuff"):
