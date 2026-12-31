@@ -10,6 +10,12 @@ from photo_organizer import config
 from photo_organizer.organize import CONFIG, Item, build_plan
 
 
+class ShippedConfigTests(unittest.TestCase):
+    def test_config_json_in_the_project_matches_the_defaults(self):
+        shipped = json.loads((config.PROJECT / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(shipped, config.DEFAULTS)
+
+
 class MergeTests(unittest.TestCase):
     def test_a_partial_override_keeps_the_other_defaults(self):
         merged = config.merge(config.DEFAULTS, {"review": {"seconds": 10}, "min_items_per_city": 2})

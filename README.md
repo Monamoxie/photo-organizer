@@ -146,7 +146,7 @@ The first time, macOS may ask to let Terminal control Photos, and to give Termin
 
 ## Configure it
 
-Copy `config.example.json` to `config.json` and change what you like. Anything you leave out keeps its default. `config.json` is ignored by git.
+Everything is set in [`config.json`](config.json), which ships with the settings I use. Edit it to change what you like. Anything you delete from it falls back to the same default.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -158,7 +158,7 @@ Copy `config.example.json` to `config.json` and change what you like. Anything y
 | `helper_albums` | `Uploaded`, `To delete` | Names of the helper albums |
 | `done_mark` | `✅` | What `audit` puts in front of a finished album |
 | `export_folder` | `~/Desktop/To upload` | Where `export` writes |
-| `data_folder` | `data` | Where the tool keeps its own files (preview, remembered albums, review choices). Inside the project and ignored by git |
+| `data_folder` | `data` | Where the tool keeps what it writes (preview, remembered albums, review choices). The folder is in the repo, its contents are ignored by git |
 | `review.seconds` | `30` | Photos further apart than this are never grouped |
 | `review.similar` | `16` | How alike pictures must look, out of 64. Higher groups more loosely |
 | `sheet_status` | `To do` | Status written next to new albums in the clipboard rows |
